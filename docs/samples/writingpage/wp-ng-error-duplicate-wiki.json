@@ -1,0 +1,22 @@
+{
+  "contractVersion": "wp-ng-0.3",
+  "sourceDocumentId": "sample-dup-wiki",
+  "wiki": [
+    {
+      "wikiId": "char:dup",
+      "title": "人物A",
+      "category": "character"
+    },
+    {
+      "wikiId": "char:dup",
+      "title": "人物B",
+      "category": "character"
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "start",
+      "text": "重複wikiIdの確認用サンプル。"
+    }
+  ]
+}

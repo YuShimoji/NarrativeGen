@@ -4,7 +4,8 @@
 
 ## 現在有効な要求
 
-- 2026-11-30: 「NarrativeGen＋WritingPage＋VastCoreへの組み込みテスト確認まで一貫して扱えるようにしたい」「あらかじめ組み込まれた固定化したストーリーではなく、動的にストーリーを生成したい」「WritingPageのWiki連携＋章との連携はできると良いです。ただしまだ構想段階です」「今後の開発についてGrill-meで進めたいです。より推奨が自動適用できるならそれでも良いです」 -- 第1回（`runtime_state_driven` 等）に続き第2回推奨4項目（A1二層分離 `StoryExpressionLayer`・A2場面アーキタイプ `anomaly`/`hazard`/`exchange`/`inquiry`・A3 VastCore `ScreenFrameBuilder` 直結・A4 VastCore接続後に `wp-ng-0.3`）を確定・適用。`wp-ng-0.3` は [SP-WP-001](specs/writingpage-io-contract.md) に保持。
+- 2026-12-01: 残タスクフォローアップ（「NarrativeGenの現状評価と統合テスト方針」の未確認解消＋A4 `wp-ng-0.3` 実装・一貫検証、事前承認・推奨自動適用）。VastCore `6000.3.6f1` EditMode（5/5）・Studio実ブラウザ操作確認の後、Story Wiki＋章連携 `wp-ng-0.3` と非破壊マージを実装・検証済み。
+- 2026-11-30: 「NarrativeGen＋WritingPage＋VastCoreへの組み込みテスト確認まで一貫して扱えるようにしたい」「あらかじめ組み込まれた固定化したストーリーではなく、動的にストーリーを生成したい」「WritingPageのWiki連携＋章との連携はできると良いです。ただしまだ構想段階です」「今後の開発についてGrill-meで進めたいです。より推奨が自動適用できるならそれでも良いです」 -- 第1回（`runtime_state_driven` 等）に続き第2回推奨4項目（A1二層分離 `StoryExpressionLayer`・A2場面アーキタイプ `anomaly`/`hazard`/`exchange`/`inquiry`・A3 VastCore `ScreenFrameBuilder` 直結・A4 VastCore接続後に `wp-ng-0.3`）を確定・適用。`wp-ng-0.3` は [SP-WP-001](specs/writingpage-io-contract.md) に反映。
 
 - 2026-11-25: 「このプロジェクトを利用して、Morrowind風の聞いて回るクエストの一つを作成してください。ウィンドウなどUIもそれらしくできればなお良いです。」 — Studioの見本[七人目の渡し賃](../models/examples/ash-ferry.json)。
 

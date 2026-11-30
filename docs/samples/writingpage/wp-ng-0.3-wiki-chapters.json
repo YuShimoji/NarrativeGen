@@ -1,0 +1,79 @@
+{
+  "contractVersion": "wp-ng-0.3",
+  "sourceDocumentId": "sample-canyon-wiki",
+  "wiki": [
+    {
+      "wikiId": "char:pilot_ren",
+      "title": "操縦手レン",
+      "category": "character",
+      "narrativeKind": "character",
+      "narrativeId": "pilot_ren",
+      "content": "知識分野: flight"
+    },
+    {
+      "wikiId": "entity:bridge_barometer",
+      "title": "艦橋の気圧計",
+      "category": "item",
+      "narrativeKind": "entity",
+      "narrativeId": "bridge_barometer",
+      "content": "峡谷の風圧変化を測る計器"
+    },
+    {
+      "wikiId": "lex:gorge_gust",
+      "title": "乾いた突風",
+      "category": "term",
+      "aliases": ["砂混じりの突風", "谷底の横風"],
+      "tags": ["lexicon"],
+      "narrativeKind": "lexicon",
+      "narrativeId": "gorge_gust"
+    }
+  ],
+  "chapters": [
+    {
+      "stageId": "bridge_scan",
+      "title": "艦橋観測",
+      "archetype": "anomaly",
+      "place": "飛空艇・艦橋",
+      "nodeIds": ["bridge_scan__start"]
+    },
+    {
+      "stageId": "wind_gorge",
+      "title": "風の谷",
+      "archetype": "hazard",
+      "place": "風の谷",
+      "nodeIds": ["wind_gorge__start"]
+    }
+  ],
+  "nodes": [
+    {
+      "nodeId": "bridge_scan__start",
+      "speaker": "操縦手レン",
+      "text": "艦橋の気圧計がわずかに振れている。",
+      "chapterMeta": {
+        "stageId": "bridge_scan",
+        "archetype": "anomaly",
+        "place": "飛空艇・艦橋",
+        "order": 0,
+        "level": 2
+      },
+      "choices": [
+        {
+          "text": "風の谷へ降下する",
+          "target": "wind_gorge__start"
+        }
+      ]
+    },
+    {
+      "nodeId": "wind_gorge__start",
+      "speaker": "操縦手レン",
+      "text": "谷底から強い横風が吹き上げている。",
+      "chapterMeta": {
+        "stageId": "wind_gorge",
+        "archetype": "hazard",
+        "place": "風の谷",
+        "order": 1,
+        "level": 2
+      }
+    }
+  ]
+}

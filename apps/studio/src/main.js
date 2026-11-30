@@ -1,4 +1,4 @@
-import { beatLabel, checkModel, endingLabel, explainAction, generateStory, modelFromWritingPage, modelToWritingPage, resolveScreenChoiceText, traceChoiceOrigins, traceStart, traceStep } from '@narrativegen/engine-ts/browser'
+import { beatLabel, checkModel, endingLabel, explainAction, generateStory, mergeWritingPageContractIntoModel, modelFromWritingPage, modelToWritingPage, resolveScreenChoiceText, traceChoiceOrigins, traceStart, traceStep } from '@narrativegen/engine-ts/browser'
 import {
   HIDDEN_EVENT_PROPS,
   OUTCOME,
@@ -111,6 +111,7 @@ function fillPicker(extraName, extraLabel = '読み込んだファイル') {
     <optgroup label="ファイル"><option value="__open">物語のファイルを開く…</option>
     ${import.meta.env.DEV ? '<option value="__premise">前提入力を開く…</option>' : ''}</optgroup>
     <optgroup label="WritingPage"><option value="__writingpage_open">WritingPageの原稿を開く…</option>
+    <option value="__writingpage_merge"${state.model ? '' : ' disabled'}>WritingPageの原稿を今の物語へ反映…</option>
     <option value="__writingpage_export"${state.model ? '' : ' disabled'}>WritingPage用の原稿を書き出す…</option></optgroup>`
 }
 
@@ -1488,6 +1489,7 @@ app.addEventListener('click', (event) => {
 })
 
 let pickerValue = ''
+let writingPageMode = 'open'
 const storyFile = document.getElementById('story-file')
 const writingPageFile = document.getElementById('writingpage-file')
 document.getElementById('archive-stories').innerHTML = sampleList.filter((s) => s.legacy)
@@ -1505,11 +1507,12 @@ picker.addEventListener('change', () => {
     archive.showModal()
     return
   }
-  if (['__open', '__premise', '__writingpage_open', '__writingpage_export'].includes(picker.value)) {
+  if (['__open', '__premise', '__writingpage_open', '__writingpage_merge', '__writingpage_export'].includes(picker.value)) {
     const action = picker.value
     picker.value = pickerValue
     if (action === '__open') storyFile.click()
-    else if (action === '__writingpage_open') writingPageFile.click()
+    else if (action === '__writingpage_open') { writingPageMode = 'open'; writingPageFile.click() }
+    else if (action === '__writingpage_merge') { writingPageMode = 'merge'; writingPageFile.click() }
     else if (action === '__writingpage_export') exportWritingPage()
     else window.open('./premise-draft.html', '_blank', 'noopener')
     return
@@ -1547,7 +1550,7 @@ window.addEventListener('dragleave', (e) => {
   if (!e.relatedTarget) hint.hidden = true
 })
 
-async function openFile(file, writingPage = false) {
+async function openFile(file, writingPage = false, mergeIntoCurrent = false) {
   if (!file) return
   let json
   try {
@@ -1558,6 +1561,27 @@ async function openFile(file, writingPage = false) {
     return
   }
   const isWritingPage = writingPage || (json && typeof json === 'object' && Object.hasOwn(json, 'contractVersion'))
+  if (isWritingPage && mergeIntoCurrent && state.model) {
+    try {
+      const merged = mergeWritingPageContractIntoModel(state.model, json)
+      const path = state.steps.slice(1).map((s) => s.choiceId)
+      state.model = merged.model
+      state.names = createNames(merged.model)
+      state.check = null
+      state.error = ''
+      state.dirty.add('writingpage_merge')
+      state.steps = [traceStart(merged.model)]
+      state.cursor = 0
+      replayQuiet(path)
+      state.notice = `WritingPageから反映: 更新 ${merged.updatedNodes.length}・追加 ${merged.addedNodes.length}・Wiki ${merged.updatedWikiIds.length}${merged.warnings.length ? `（警告 ${merged.warnings.length}件）` : ''}`
+      updateSaveArea()
+      render()
+    } catch (err) {
+      state.error = `WritingPageの原稿を反映できません: ${err.message}`
+      render()
+    }
+    return
+  }
   let model = json
   if (isWritingPage) {
     try {
@@ -1590,7 +1614,9 @@ storyFile.addEventListener('change', () => {
 writingPageFile.addEventListener('change', () => {
   const file = writingPageFile.files?.[0]
   writingPageFile.value = ''
-  openFile(file, true)
+  const merge = writingPageMode === 'merge'
+  writingPageMode = 'open'
+  openFile(file, true, merge)
 })
 
 async function init() {

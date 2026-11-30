@@ -312,7 +312,7 @@
     "pct": 100,
     "cat": "system",
     "file": "docs/specs/writingpage-io-contract.md",
-    "summary": "Studio and WritingPage exchange wp-ng-0.2 files through their app menus. The shared reception sample preserves text, speakers, choices and targets after reopening and returning the manuscript to Studio. Export warns when it drops choice conditions or effects."
+    "summary": "Studio and WritingPage exchange wp-ng-0.2/0.3 files (including Story Wiki <-> characters/entities/paraphraseLexicon, chapter stage groups, and non-destructive merge) through their app menus while preserving choice conditions, effects, entity properties, and knowledgeProfiles."
   },
   {
     "id": "SP-HIST-001",

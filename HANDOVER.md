@@ -31,7 +31,7 @@ WritingPageで書いた本文・話者・分岐をStudioで試遊し、原稿に
 
 | 工程と担当 | 現在地 | 操作・確認 |
 |---|---|---|
-| 画面と原稿受け渡しの契約 / NarrativeGen | [SP-SCREEN-001](docs/specs/screen-frame.md) v1のTS・C#基準と[SP-WP-001](docs/specs/writingpage-io-contract.md) 0.2。Studioから取り込み・書き出しができる | 物語の一覧にあるWritingPageの操作を使う。取り込みは新規モデル。条件・効果などが渡らない場合は書き出し前に確認が出る。互換エラーでも開いていたモデルと再生位置を保持する |
+| 画面と原稿受け渡しの契約 / NarrativeGen | [SP-SCREEN-001](docs/specs/screen-frame.md) v1のTS・C#基準と[SP-WP-001](docs/specs/writingpage-io-contract.md) 0.3。Studioから取り込み・既存物語への非破壊反映・書き出しができる | 物語の一覧にあるWritingPageの操作を使う。新規取り込みに加え「WritingPageの原稿を今の物語へ反映…」は`conditions`/`effects`/`properties`/`knowledgeProfiles`と条件付き語彙を保ったまま本文・話者・Wiki表現層を更新する。エラー時は編集中のモデルを保持する |
 | Editorでの再生 / UnityChatNovelGame | [Editor試遊](https://github.com/YuShimoji/UnityChatNovelGame/blob/main/docs/HANDOFF.md#narrativegenの試遊)のSDK `43dc307`で「藍布の耳」を6選択で結末まで確認 | StudioとGameビューで場所・話者・段落・選択肢・手帳3件・結末を照合。配布Playerへの組み込みは別工程 |
 | 原稿入出力とReader / WritingPage | 「構造 → ドキュメント → 入出力」で原稿を読み込み・書き出しできる。コマンドパレットから再生記録をReaderに開ける | StudioとWritingPageで受付の3場面を往復し、保存・再読込後も本文・話者・分岐・ルビが一致。Studioで2経路を結末まで再生。Readerで「藍布の耳」の場所・左右の吹き出し・手帳3件・結末と、執筆画面への復帰を確認 |
 
@@ -66,7 +66,7 @@ Studio編集の確認手順:
 | 前提から一本を作る | 前提と意図を入力し、同じ試算の物語を再生・編集・保存する | [Studio](http://127.0.0.1:5185/) の物語の一覧 →「前提入力を開く」→「自分の前提を作る」 | 制作経路あり / 作者受入前 | 「この物語を開く」→結末→本文編集→「物語を保存」→一覧から「物語のファイルを開く」。前提は「前提を保存／開く」で再試算 |
 | 前提生成の拡張 | 複数の物と場、時間の経過、又聞き・嘘・聞き違い | userがどれを先にするか | proposed / shared | userが選んだものから着手 |
 | Studio編集の受入 | 旧Web Testerを開かずに物語を直せるかを確かめる | userが実際の物語で試す | pending / user | 上の手順 |
-| 編集の残り | 経過数の条件の編集、性質名の改名（2026-11-30 に言い換え辞書・会話テンプレート編集・多段前提入力・骨格と表現の二層分離・アーキタイプ4種を追加済み） | 受入で観測した摩擦から順を決める | partial / assistant | 受入結果を見て作業単位を切る |
+| 編集の残り | 経過数の条件の編集、性質名の改名（2026-11-30 に言い換え辞書・会話テンプレート編集・多段前提入力・骨格と表現の二層分離・アーキタイプ4種を追加、2026-12-01 に `wp-ng-0.3` Story Wiki＋章連携・非破壊反映を追加済み） | 受入で観測した摩擦から順を決める | partial / assistant | 受入結果を見て作業単位を切る |
 | 旧Web Tester退役 | 二つの画面の維持をやめる | 移す機能の棚卸しと退役条件 | proposed / shared | 編集の作業単位の後 |
 | 点検の打ち切り緩和 | 数値が増え続ける物語でも全体を点検できる | 状態の同一視の方法を仕様で決める | proposed / assistant | 受入後 |
 | `docs/AUTHORING_GUIDE.md`の更新 | 旧Web Tester中心の手順を7工程へ合わせる | なし（行為と式は採用済み） | proposed / assistant | 約32KBの文書の全面更新になるため、別の作業単位で書く |

@@ -1,7 +1,7 @@
 # WritingPage I/O Contract (Preparation Spec)
 
-Status: implemented 0.2（2026-11-26のuserの依頼でゲートを再判定し実装。下のゲート判定ログ）
-Date: 2026-04-08（ゲート更新: 2026-04-09、2026-11-26）
+Status: implemented 0.3（2026-11-26に0.2実装、2026-12-01に0.3 Story Wiki＋章連携・非破壊マージを実装）
+Date: 2026-04-08（ゲート更新: 2026-04-09、2026-11-26、2026-12-01）
 
 ## 目的
 
@@ -10,8 +10,8 @@ WritingPage 連携を実装する前に、最小契約と非互換時挙動を�
 ## スコープ
 
 - NarrativeGen <-> WritingPage のテキスト受け渡しを対象とする。画面の見せ方は[SP-SCREEN-001 画面フレーム](screen-frame.md)が決める。
-- 実装: NarrativeGen `packages/engine-ts/src/writingpage-contract.ts`（`modelFromWritingPage`・`modelToWritingPage`・`validateWritingPageInput`）。
-  WritingPage `js/modules/narrative/NarrativeScreenBridge.js`（`projectToContract`・`contractToProject`・`framesToMarkdown`）。
+- 実装: NarrativeGen `packages/engine-ts/src/writingpage-contract.ts`（`modelFromWritingPage`・`modelToWritingPage`・`mergeWritingPageContractIntoModel`・`validateWritingPageInput`）。
+  WritingPage `js/modules/narrative/NarrativeScreenBridge.js`（`projectToContract`・`contractToProject`・`mergeContractIntoProject`・`framesToMarkdown`）。
 - 受け渡しサンプル: [docs/samples/writingpage/](../samples/writingpage/README.md)（正常2・異常3）。
 
 ## 最小 I/O 契約
@@ -76,18 +76,24 @@ WritingPage 連携を実装する前に、最小契約と非互換時挙動を�
 |--------|-------------------|-------------------|---------------------|----------------------|------|
 | 2026-04-09 | No（WritingPage 側の安定版タグ未確認・リポジトリ外） | No（合意記録なし） | No（サンプル未添付） | Yes（`play-media-bgm-ac.spec.js` + 検証表 Pass） | **No-Go** |
 | 2026-11-26 | Yes（形式を持つ`storage.js`・`TextboxDslParser.js`・`chapter-store.js`・`chapter-nav.js`の最終変更は2026-07-13以前、タグ`v0.3.15`） | userの依頼「この画面互換性は、WritingPageの実装とも互換性を持たせるよう包括的に整備してください」（2026-11-26） | Yes（`docs/samples/writingpage/` 正常2・異常3） | Yes（前回から変更なし） | **Go**（0.2を実装） |
+| 2026-12-01 | Yes（`story-wiki.js`・`chapter-store.js`・`NarrativeScreenBridge.js` の契約境界が安定） | 2026-11-30 第2回設計確認（A4 `after_vastcore_integration`）＋2026-12-01 残工程フォローアップ承認、VastCore EditMode 5/5・Studioブラウザ実画面確認を通過 | Yes（`wp-ng-0.3-wiki-chapters.json`・`wp-ng-error-duplicate-wiki.json` 追加） | Yes（変更なし） | **Go**（0.3を実装） |
 
-Studioの物語一覧とWritingPageのドキュメントの入出力メニューから取り込み・書き出しができる。[接続の申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続)に操作と確認方法を置く。
+Studioの物語一覧とWritingPageのドキュメントの入出力メニューから取り込み・書き出し・既存モデルへの非破壊反映ができる。[接続の申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続)に操作と確認方法を置く。
 
-## wp-ng-0.3: Story Wiki＋章連携（構想段階・未採択・アドバンスド課題）
+## wp-ng-0.3: Story Wiki＋章連携（implemented 0.3 / 2026-12-01）
 
-2026-11-30 の本人指示に基づき、将来のアドバンスド課題として **構想段階（未採択）** の案を記録する。第2回確認（A4 `after_vastcore_integration`）により、VastCore 実機ランタイム接続の完了後に設計・実装着手を判断する順序へ確定した。現行の本番入出力契約は引き続き `wp-ng-0.2` とし、実装着手時は既存の実装着手ゲート（サンプル検証・双方合意）を通す。
+2026-12-01 に `wp-ng-0.3`（Story Wiki＋章連携・非破壊マージ）を実装した。major=`0` を維持するため、`wp-ng-0.1`・`wp-ng-0.2` と後方互換である。
 
-- **想定連携対象**: WritingPage の Story Wiki（`js/story-wiki.js`）と章管理（`chapter-store.js`）
-- **想定マッピング（案）**:
-  - Story Wiki エントリ（人物 / 物・場所 / 用語） ⇄ NarrativeGen `characters` / `entities` / `paraphraseLexicon`
-  - WritingPage 章構成（章ID・順番・概要） ⇄ NarrativeGen `stages` / 場面グループのメタ情報
-  - 非採用・未定事項: Wiki 上の自由記述と形式化パラメータの競合解消規則、章単位の前提再生成時の差分マージ方式
+- **任意拡張フィールド**:
+  - トップレベル `wiki?: WritingPageWikiEntry[]`（`wikiId`, `title`, `category`, `aliases?`, `content?`, `tags?`, `narrativeKind?: 'character'|'entity'|'lexicon'`, `narrativeId?`）
+  - トップレベル `chapters?: WritingPageChapterGroup[]`（`stageId`, `title`, `archetype?`, `place?`, `nodeIds`, `summary?`）
+  - ノード単位 `chapterMeta?: { stageId?, archetype?, place?, order?, level?, summary? }`
+- **競合解消ルール（W1: 二層所有分離）**:
+  - Story Wiki は表現層（名前・別名・説明・言い換え候補）を持ち、NarrativeGen は形式化パラメータ層（`entities[].properties`・`characters[].knowledgeProfiles`・`knowledgeRules`・`perceptionPolicies`・`conditions`/`effects`・条件付き語彙）を保持する。
+  - `mergeWritingPageContractIntoModel` は `nodeId` と `wiki` の表現層のみを更新し、既存の条件・効果・数値プロパティ・知識プロファイル・条件付き語彙バリアントを非破壊保持する。
+- **章連携・差分マージ（W2）**:
+  - `mergeContractIntoProject`（WritingPage側）は `metadata.narrativegen.nodeId` を鍵に既存章と照合し、手書き変更がある既存章は自動上書きせず `conflicts` へ記録し、消滅ノードは削除せず `visibility: 'draft'` に退避し、新規ノードは章として追加する。
+  - WritingPage 側は `wiki` / `chapterMeta` / `chapters` が無い純テキスト原稿では引き続き `wp-ng-0.2` を出力して既存互換を維持する。
 
 ## 関連
 
