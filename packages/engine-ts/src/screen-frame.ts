@@ -5,9 +5,10 @@
  * the same on every screen. The contract is docs/specs/screen-frame.md
  * (SP-SCREEN-001). The inquiry rules follow apps/studio/src/ash-ferry.js.
  */
-import type { Model } from './types.js'
+import type { Model, SessionState } from './types.js'
 import type { StateChange, StepTrace } from './trace.js'
 import { traceStart, traceStep } from './trace.js'
+import { applyLegacySessionPlaceholders, expandTemplateCore, type LexiconUsageState } from './template.js'
 
 export const SCREEN_FRAME_FORMAT = 'narrativegen-screen-frame'
 export const SCREEN_FRAME_VERSION = 1
@@ -84,6 +85,20 @@ export function screenChoiceText(text: string): string {
   return String(text ?? '').replace(PROBABILITY_SUFFIX, '')
 }
 
+/** Strip probability suffix and expand any runtime placeholders/lexicon slots in a choice label. */
+export function resolveScreenChoiceText(
+  rawText: string | undefined,
+  model: Model,
+  session: SessionState,
+  lexiconUsage?: LexiconUsageState,
+  seed = 0,
+): string {
+  const stripped = screenChoiceText(rawText ?? '')
+  if (!stripped) return ''
+  const usageCopy = lexiconUsage ? { ...lexiconUsage } : undefined
+  return expandTemplateCore(applyLegacySessionPlaceholders(stripped, session), model, session, usageCopy, seed)
+}
+
 export function screenLayout(model: Model, options: ScreenFrameOptions = {}): ScreenLayout {
   if (options.layout) return options.layout
   return model.variables?.['表示形式'] === '聞き込み' ? 'inquiry' : 'standard'
@@ -141,16 +156,20 @@ export function buildScreenFrame(model: Model, route: readonly StepTrace[], opti
   const visitedNodes = new Set(route.map((s) => s.scene.nodeId))
   const available: ScreenChoice[] = scene.choices
     .filter((c) => c.available)
-    .map(({ choice }) => ({ id: choice.id, text: screenChoiceText(choice.text), visited: visitedNodes.has(choice.target) }))
+    .map(({ choice }, idx) => ({
+      id: choice.id,
+      text: resolveScreenChoiceText(choice.text, model, step.session, step.lexiconUsage, Number(step.session.time ?? 0) + idx),
+      visited: visitedNodes.has(choice.target),
+    }))
 
   const notes: ScreenNote[] = route.flatMap((s) =>
     s.changes.filter(isNote).map((c) => ({ source: noteSource(model, s, c.key), text: c.name })),
   )
   const newNote = step.changes.some(isNote)
   const previous = route.length > 1 ? route[route.length - 2] : undefined
-  const chosen = previous && step.choiceId
-    ? model.nodes[previous.scene.nodeId]?.choices?.find((c) => c.id === step.choiceId)
-    : undefined
+  const prevAvailable = previous ? previous.scene.choices.filter((c) => c.available) : []
+  const prevIndex = previous && step.choiceId ? prevAvailable.findIndex((c) => c.choice.id === step.choiceId) : -1
+  const chosen = prevIndex >= 0 ? prevAvailable[prevIndex].choice : undefined
   const base = {
     format: SCREEN_FRAME_FORMAT,
     version: SCREEN_FRAME_VERSION,
@@ -158,7 +177,9 @@ export function buildScreenFrame(model: Model, route: readonly StepTrace[], opti
     step: route.length - 1,
     nodeId: scene.nodeId,
     choiceId: step.choiceId,
-    choiceText: chosen ? screenChoiceText(chosen.text) : null,
+    choiceText: chosen && previous
+      ? resolveScreenChoiceText(chosen.text, model, previous.session, previous.lexiconUsage, Number(previous.session.time ?? 0) + prevIndex)
+      : null,
     notes,
     newNote,
     ending: scene.ending,

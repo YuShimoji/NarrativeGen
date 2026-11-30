@@ -142,7 +142,7 @@
           "choices": [
             {
               "id": "go_alcove",
-              "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+              "text": "乾いた砂風が視界をかすめる。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
               "visited": false
             }
           ]
@@ -156,7 +156,7 @@
       "step": 3,
       "nodeId": "alcove__start",
       "choiceId": "go_alcove",
-      "choiceText": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+      "choiceText": "乾いた砂風が視界をかすめる。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
       "notes": [
         {
           "source": "測量手レン",

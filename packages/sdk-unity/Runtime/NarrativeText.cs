@@ -195,6 +195,26 @@ namespace NarrativeGen
         }
 
         /// <summary>
+        /// 語彙使用履歴とシードを複製して展開する（選択肢ラベル等の非破壊評価用）。
+        /// </summary>
+        public static string ExpandTemplate(
+            string text,
+            NarrativeModel model,
+            Session session,
+            IReadOnlyDictionary<string, int>? lexiconUsage,
+            int seed = 0)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            Dictionary<string, int>? usageCopy = null;
+            if (lexiconUsage != null)
+            {
+                usageCopy = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var kv in lexiconUsage) usageCopy[kv.Key] = kv.Value;
+            }
+            return ExpandTemplateCore(ApplyLegacyPlaceholders(text, session), model, session, usageCopy, seed);
+        }
+
+        /// <summary>
         /// <c>[entity~]</c> 描写追跡および <c>{@slot}</c> 言い換え辞書展開。TS の <c>expandTemplateWithTracking</c> に相当。
         /// </summary>
         public static ExpandWithTrackingResult ExpandTemplateWithTracking(

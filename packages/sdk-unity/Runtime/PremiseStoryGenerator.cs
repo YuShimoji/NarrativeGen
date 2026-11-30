@@ -365,7 +365,7 @@ namespace NarrativeGen
                     Characters = premise.Characters,
                     Beliefs = premise.Beliefs,
                     Scene = new PremiseScene { Present = stage.Present, Focus = stage.Focus },
-                    Intent = stage.Intent ?? (stages.Count == 1 ? premise.Intent : null),
+                    Intent = stage.Intent ?? (i == stages.Count - 1 ? premise.Intent : null),
                     Wording = mergedWording,
                 };
                 var res = GenerateSingleStage(stagePremise, options, new StagePrefixOptions(stage.Id, stage.Place, stage.Speaker));
@@ -407,7 +407,10 @@ namespace NarrativeGen
                 var nextStartId = $"{nextStage.Id}__start";
                 var goId = $"go_{nextStage.Id}";
                 var goText = stage.TransitionText ?? (!string.IsNullOrEmpty(nextStage.Place) ? $"{nextStage.Place}へ向かう" : "次の調査へ進む");
-                var effects = new List<Effect>();
+                var effects = new List<Effect>
+                {
+                    new SetVariableEffect { Type = "setVariable", Key = "現在段階", Value = nextStage.Id }
+                };
                 if (!string.IsNullOrEmpty(nextStage.Place))
                 {
                     effects.Add(new SetVariableEffect { Type = "setVariable", Key = "場所", Value = nextStage.Place! });
@@ -460,6 +463,7 @@ namespace NarrativeGen
             {
                 initialVars["場所"] = firstStage.Place!;
             }
+            initialVars["現在段階"] = firstStage.Id;
 
             var model = new NarrativeModel
             {
@@ -483,6 +487,45 @@ namespace NarrativeGen
                 foreach (var kv in firstStage.Environment) initialEnv[kv.Key] = kv.Value;
             ApplyEnvironmentToModel(model, initialEnv, allEnvKeys);
 
+            var reachProb = 1.0;
+            var compound = new Dictionary<string, double>(StringComparer.Ordinal)
+            {
+                ["verified"] = 0.0,
+                ["faded"] = 0.0,
+                ["nothing"] = 0.0,
+            };
+            for (int i = 0; i < stages.Count; i++)
+            {
+                var shareMap = stageResults[i].Derivation.Endings.ToDictionary(e => e.Ending, e => e.Probability, StringComparer.Ordinal);
+                if (i < stages.Count - 1)
+                {
+                    var continueOn = new HashSet<string>(stages[i].ContinueOn ?? new List<string> { "verified", "faded" }, StringComparer.Ordinal);
+                    var contProb = 0.0;
+                    foreach (var e in new[] { "verified", "faded", "nothing" })
+                    {
+                        var p = shareMap.TryGetValue(e, out var pv) ? pv : 0.0;
+                        if (continueOn.Contains(e)) contProb += p;
+                        else compound[e] += reachProb * p;
+                    }
+                    reachProb *= contProb;
+                }
+                else
+                {
+                    foreach (var e in new[] { "verified", "faded", "nothing" })
+                    {
+                        var p = shareMap.TryGetValue(e, out var pv) ? pv : 0.0;
+                        compound[e] += reachProb * p;
+                    }
+                }
+            }
+            var compoundEndings = new List<EndingShare>();
+            foreach (var e in new[] { "verified", "faded", "nothing" })
+            {
+                var rounded = RoundJs(compound[e], 4);
+                if (rounded > 0) compoundEndings.Add(new EndingShare { Ending = e, Probability = rounded });
+            }
+            var compoundIntentShare = RoundJs(reachProb * lastResult.Derivation.IntentShare, 4);
+
             var derivation = new StoryDerivation
             {
                 Title = premise.Title ?? firstStage.Focus,
@@ -493,8 +536,8 @@ namespace NarrativeGen
                 Ending = lastResult.Derivation.Ending,
                 MainLineProbability = mainLineProbability,
                 Intent = premise.Intent,
-                IntentShare = lastResult.Derivation.IntentShare,
-                Endings = lastResult.Derivation.Endings,
+                IntentShare = compoundIntentShare,
+                Endings = compoundEndings,
                 StatesExplored = statesExplored,
                 Truncated = truncated,
                 NodeCount = nodes.Count,

@@ -276,9 +276,13 @@ describe('premise-story (SP-PREMISE-001)', { timeout: 30_000 }, () => {
     const premise = readPremise('sandstone-expedition')
     const { model, derivation } = generateStory(premise)
     expect(model.startNode).toBe('bridge__start')
+    expect(model.variables?.現在段階).toBe('bridge')
     expect(model.entities?.world_env?.properties?.humidity?.defaultValue).toBe(0.2)
     expect(model.flags?.dust_haze).toBe(true)
     expect(model.variables?.weather_note).toBe('乾いた砂風')
+    const totalProb = derivation.endings.reduce((acc, e) => acc + e.probability, 0)
+    expect(totalProb).toBeCloseTo(1, 2)
+    expect(derivation.endings.find((e) => e.ending === 'faded')!.probability).toBeGreaterThan(0.0031)
 
     const check = checkModel(model)
     expect(check.stuck).toEqual([])
@@ -307,6 +311,9 @@ describe('premise-story (SP-PREMISE-001)', { timeout: 30_000 }, () => {
       texts.push(disp.text)
     }
     expect(session.variables.場所).toBe('砂岩の壁龕')
+    expect(session.variables.現在段階).toBe('alcove')
+    // Bridge start must not leak alcove conversation template
+    expect(resolveNarrativeDisplayTextTracked(model.nodes[model.startNode].text ?? '', model, startSession(model), {}).text).not.toContain('記録係のメモ')
     // Conversation template dust_haze_note fires in alcove and expands {@air_feel} + [alcove_strata~]
     expect(texts[2]).toContain('乾いた砂風')
     expect(texts[2]).toContain('erosion: 18')

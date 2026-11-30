@@ -1,4 +1,4 @@
-import { beatLabel, checkModel, endingLabel, explainAction, generateStory, modelFromWritingPage, modelToWritingPage, traceChoiceOrigins, traceStart, traceStep } from '@narrativegen/engine-ts/browser'
+import { beatLabel, checkModel, endingLabel, explainAction, generateStory, modelFromWritingPage, modelToWritingPage, resolveScreenChoiceText, traceChoiceOrigins, traceStart, traceStep } from '@narrativegen/engine-ts/browser'
 import {
   HIDDEN_EVENT_PROPS,
   OUTCOME,
@@ -284,12 +284,13 @@ function storyHtml(step) {
   const textHtml = scene.text.exact
     ? scene.text.segments.map((s, i) => segmentHtml(s, `0-${i}`)).join('')
     : esc(scene.text.text)
-  const choices = scene.choices.map((ct) => {
+  const choices = scene.choices.map((ct, idx) => {
+    const label = resolveScreenChoiceText(ct.choice.text, state.model, step.session, step.lexiconUsage, Number(step.session.time ?? 0) + idx)
     if (ct.available) {
-      return `<li><button type="button" class="choice" data-choice="${esc(ct.choice.id)}">${esc(ct.choice.text)}</button></li>`
+      return `<li><button type="button" class="choice" data-choice="${esc(ct.choice.id)}">${esc(label)}</button></li>`
     }
     const reasons = ct.conditions.filter((c) => !c.passed).map((c) => conditionSentence(c, state.names, step.session))
-    return `<li><div class="choice choice-closed"><span>${esc(ct.choice.text)}</span>
+    return `<li><div class="choice choice-closed"><span>${esc(label)}</span>
       <span class="closed-why">閉じている — 開く条件: ${reasons.join('／')}</span></div></li>`
   }).join('')
   return `

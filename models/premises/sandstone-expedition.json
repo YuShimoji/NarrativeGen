@@ -20,7 +20,7 @@
       "id": "dust_haze_note",
       "trigger": {
         "sessionConditions": [
-          { "type": "variable", "key": "場所", "op": "==", "value": "砂岩の壁龕" }
+          { "type": "variable", "key": "現在段階", "op": "==", "value": "alcove" }
         ]
       },
       "text": "記録係のメモ: {@air_feel}。対象 [alcove_strata~] の輪郭が浮かぶ。",

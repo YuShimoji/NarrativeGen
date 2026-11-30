@@ -7,6 +7,7 @@
   "resources": {},
   "variables": {
     "場所": "峡谷の前哨デッキ",
+    "現在段階": "bridge",
     "humidity": 0.2,
     "weather_note": "乾いた砂風"
   },
@@ -314,6 +315,11 @@
           "effects": [
             {
               "type": "setVariable",
+              "key": "現在段階",
+              "value": "alcove"
+            },
+            {
+              "type": "setVariable",
               "key": "場所",
               "value": "砂岩の壁龕"
             }
@@ -521,6 +527,11 @@
           "effects": [
             {
               "type": "setVariable",
+              "key": "現在段階",
+              "value": "alcove"
+            },
+            {
+              "type": "setVariable",
               "key": "場所",
               "value": "砂岩の壁龕"
             }
@@ -604,6 +615,11 @@
           "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
           "target": "alcove__start",
           "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "alcove"
+            },
             {
               "type": "setVariable",
               "key": "場所",
@@ -1072,9 +1088,9 @@
         "sessionConditions": [
           {
             "type": "variable",
-            "key": "場所",
+            "key": "現在段階",
             "op": "==",
-            "value": "砂岩の壁龕"
+            "value": "alcove"
           }
         ]
       },

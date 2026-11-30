@@ -1179,7 +1179,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       characters: premise.characters,
       beliefs: premise.beliefs,
       scene: { present: stage.present, focus: stage.focus },
-      intent: stage.intent ?? (stages.length === 1 ? premise.intent : undefined),
+      intent: stage.intent ?? (i === stages.length - 1 ? premise.intent : undefined),
       wording: stageWording,
     }
     const res = generateSingleStage(stagePremise, options, {
@@ -1218,7 +1218,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     const nextStartId = `${nextStage.id}__start`
     const goId = `go_${nextStage.id}`
     const goText = stage.transitionText ?? (nextStage.place ? `${nextStage.place}へ向かう` : '次の調査へ進む')
-    const effects: Effect[] = []
+    const effects: Effect[] = [{ type: 'setVariable', key: '現在段階', value: nextStage.id }]
     if (nextStage.place) {
       effects.push({ type: 'setVariable', key: '場所', value: nextStage.place })
     }
@@ -1252,6 +1252,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       }
     : {}
   if (firstStage.place) initialVars['場所'] = firstStage.place
+  initialVars['現在段階'] = firstStage.id
 
   const model: Model = {
     modelType: 'adventure-playthrough',
@@ -1278,6 +1279,30 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     model.conversationTemplates = premise.conversationTemplates
   }
 
+  let reachProb = 1
+  const compound: Record<StoryEnding, number> = { verified: 0, faded: 0, nothing: 0 }
+  for (let i = 0; i < stages.length; i++) {
+    const shareMap = new Map(stageResults[i].derivation.endings.map((e) => [e.ending, e.probability]))
+    if (i < stages.length - 1) {
+      const contSet = new Set<StoryEnding>(stages[i].continueOn ?? ['verified', 'faded'])
+      let contProb = 0
+      for (const e of ['verified', 'faded', 'nothing'] as StoryEnding[]) {
+        const p = shareMap.get(e) ?? 0
+        if (contSet.has(e)) contProb += p
+        else compound[e] += reachProb * p
+      }
+      reachProb *= contProb
+    } else {
+      for (const e of ['verified', 'faded', 'nothing'] as StoryEnding[]) {
+        compound[e] += reachProb * (shareMap.get(e) ?? 0)
+      }
+    }
+  }
+  const compoundEndings = (['verified', 'faded', 'nothing'] as StoryEnding[])
+    .map((ending) => ({ ending, probability: round(compound[ending], 4) }))
+    .filter((e) => e.probability > 0)
+  const compoundIntentShare = round(reachProb * lastResult.derivation.intentShare, 4)
+
   const derivation: StoryDerivation = {
     title: premise.title ?? firstStage.focus,
     focus: firstStage.focus,
@@ -1287,8 +1312,8 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     ending: lastResult.derivation.ending,
     mainLineProbability,
     ...(premise.intent ? { intent: premise.intent } : {}),
-    intentShare: lastResult.derivation.intentShare,
-    endings: lastResult.derivation.endings,
+    intentShare: compoundIntentShare,
+    endings: compoundEndings,
     statesExplored,
     truncated,
     nodeCount: Object.keys(nodes).length,

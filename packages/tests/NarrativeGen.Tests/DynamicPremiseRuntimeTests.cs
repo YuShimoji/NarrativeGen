@@ -44,12 +44,19 @@ namespace NarrativeGen.Tests
             var actualArray = FrameListToJArray(actualFrames);
 
             Assert.That(actualArray.Count, Is.EqualTo(expectedFrames.Count));
+            Assert.That(actualArray.ToString(), Does.Not.Contain("{@"));
             for (var i = 0; i < expectedFrames.Count; i++)
             {
                 Assert.That(
                     JToken.DeepEquals(actualArray[i], expectedFrames[i]),
                     Is.True,
                     $"{name} frame[{i}] mismatch.\nExpected: {expectedFrames[i]}\nActual: {actualArray[i]}");
+            }
+            if (name == "sandstone-expedition")
+            {
+                var probSum = 0.0;
+                foreach (var e in generated.Derivation.Endings) probSum += e.Probability;
+                Assert.That(probSum, Is.EqualTo(1.0).Within(0.01));
             }
         }
 

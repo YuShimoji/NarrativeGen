@@ -136,16 +136,20 @@ namespace NarrativeGen
         public ScreenFrame Choose(string choiceId)
         {
             if (Current.Ending) throw new InvalidOperationException("The story has ended.");
-            if (!Current.AllChoices.Any(c => c.Id == choiceId))
-                throw new ArgumentException($"Choice '{choiceId}' is not on the current screen.", nameof(choiceId));
+            var chosen = Current.AllChoices.FirstOrDefault(c => c.Id == choiceId)
+                ?? throw new ArgumentException($"Choice '{choiceId}' is not on the current screen.", nameof(choiceId));
             var fromNodeId = Session.CurrentNodeId;
             var before = Session.Events;
             Session = Engine.ApplyChoice(Session, m_Model, choiceId);
-            Current = BuildFrame(choiceId, fromNodeId, before);
+            Current = BuildFrame(choiceId, fromNodeId, before, chosen.Text);
             return Current;
         }
 
-        private ScreenFrame BuildFrame(string? choiceId, string? fromNodeId, IReadOnlyDictionary<string, Entity> eventsBefore)
+        private ScreenFrame BuildFrame(
+            string? choiceId,
+            string? fromNodeId,
+            IReadOnlyDictionary<string, Entity> eventsBefore,
+            string? chosenLabel = null)
         {
             var node = m_Model.Nodes[Session.CurrentNodeId];
             m_Visited.Add(node.Id);
@@ -166,10 +170,15 @@ namespace NarrativeGen
             m_Notes.AddRange(newNotes);
 
             var available = Engine.GetAvailableChoices(Session, m_Model)
-                .Select(c => new ScreenChoice { Id = c.Id, Text = ChoiceText(c.Text), Visited = c.Target != null && m_Visited.Contains(c.Target) })
+                .Select((c, idx) => new ScreenChoice
+                {
+                    Id = c.Id,
+                    Text = NarrativeText.ExpandTemplate(ChoiceText(c.Text), m_Model, Session, m_LexiconUsage, (int)Session.Time + idx),
+                    Visited = c.Target != null && m_Visited.Contains(c.Target)
+                })
                 .ToList();
-            string? chosenText = null;
-            if (choiceId != null && fromNodeId != null)
+            string? chosenText = chosenLabel;
+            if (chosenText == null && choiceId != null && fromNodeId != null)
             {
                 var chosen = m_Model.Nodes[fromNodeId].Choices?.FirstOrDefault(c => c.Id == choiceId);
                 if (chosen != null) chosenText = ChoiceText(chosen.Text);

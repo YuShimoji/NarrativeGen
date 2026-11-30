@@ -384,7 +384,7 @@ export type { TextSegment, TextTrace, ConditionTrace, ChoiceTrace, TemplateTrace
 export { generateStory, describeDerivation, explainAction, endingLabel, beatLabel, DEFAULT_PATTERNS } from './premise-story.js'
 export type { StoryPremise, PremiseStage, PremiseBelief, PremiseWording, PatternId, StoryAction, StoryActionKind, StoryStep, StoryEnding, StoryDerivation, PerceptionFact, EndingShare, WeightFactor, GenerateStoryOptions, GeneratedStory, SceneDerivation, ActionExplanation, StoryBeat, StoryIntent } from './premise-story.js'
 
-export { buildScreenFrame, playScreenFrames, screenChoiceText, screenLayout, screenParagraphs, splitSpeaker, SCREEN_FRAME_FORMAT, SCREEN_FRAME_VERSION } from './screen-frame.js'
+export { buildScreenFrame, playScreenFrames, screenChoiceText, resolveScreenChoiceText, screenLayout, screenParagraphs, splitSpeaker, SCREEN_FRAME_FORMAT, SCREEN_FRAME_VERSION } from './screen-frame.js'
 export type { ScreenFrame, ScreenFrameOptions, ScreenLayout, ScreenSpan, ScreenChoice, ScreenChoiceGroup, ScreenNote, ScreenHeader, ChoiceRole } from './screen-frame.js'
 export { WRITINGPAGE_CONTRACT_VERSION, WritingPageContractError, parseContractVersion, validateWritingPageInput, modelFromWritingPage, modelToWritingPage } from './writingpage-contract.js'
 export type { WritingPageChoice, WritingPageNode, WritingPageInput, WritingPageOutput } from './writingpage-contract.js'
