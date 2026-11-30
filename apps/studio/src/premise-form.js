@@ -1,13 +1,24 @@
 export const customFocus = 'thing'
 export const customProperty = 'value'
 
+export const stageArchetypes = ['anomaly', 'hazard', 'exchange', 'inquiry']
+const ARCHETYPE_LABEL = {
+  anomaly: '違和感の検証',
+  hazard: '危険の突破',
+  exchange: '条件の交渉',
+  inquiry: '証言の聞き込み',
+}
+export function archetypeLabel(archetype) {
+  return ARCHETYPE_LABEL[archetype] ?? archetype
+}
+
 export const intentBeats = [
   'noticed', 'missed', 'heard', 'shared', 'disagreement', 'letGo',
   'verified', 'asked', 'realized', 'dissolved', 'confirmed', 'unmoved',
 ]
 export const intentEndings = ['verified', 'faded', 'nothing']
 
-export function makePremise({ title, thing, property, actual, people, include = [], ending }) {
+export function makePremise({ title, thing, property, actual, people, include = [], ending, archetype }) {
   const premise = {
     title: title || `${thing}の${property}`,
     entities: { [customFocus]: {
@@ -17,7 +28,11 @@ export function makePremise({ title, thing, property, actual, people, include = 
     } },
     characters: {},
     beliefs: [],
-    scene: { focus: customFocus, present: [] },
+    scene: {
+      ...(archetype && archetype !== 'anomaly' ? { archetype } : {}),
+      focus: customFocus,
+      present: [],
+    },
     wording: { propertyNames: { [customProperty]: property } },
   }
   for (const { id, name, domain, accuracy, tolerance, expected } of people) {
@@ -45,6 +60,8 @@ export function makeMultiPremise({
   environmentValue,
   lexiconKey,
   lexiconVariants = [],
+  firstArchetype = 'anomaly',
+  nextArchetype = 'anomaly',
   nextStageId = 'stage_2',
   nextThing,
   nextProperty,
@@ -88,8 +105,19 @@ export function makeMultiPremise({
     })
   }
   premise.stages = [
-    { id: 'stage_1', focus: customFocus, present: [...present], continueOn: [continueOn] },
-    { id: nextStageId || 'stage_2', focus: 'next_thing', present: [...present] },
+    {
+      id: 'stage_1',
+      ...(firstArchetype && firstArchetype !== 'anomaly' ? { archetype: firstArchetype } : {}),
+      focus: customFocus,
+      present: [...present],
+      continueOn: [continueOn],
+    },
+    {
+      id: nextStageId || 'stage_2',
+      ...(nextArchetype && nextArchetype !== 'anomaly' ? { archetype: nextArchetype } : {}),
+      focus: 'next_thing',
+      present: [...present],
+    },
   ]
   return premise
 }

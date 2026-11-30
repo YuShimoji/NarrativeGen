@@ -1,0 +1,142 @@
+{
+  "title": "峡谷横断と中継所の交渉",
+  "environment": {
+    "wind_speed": 18,
+    "visibility": "clear"
+  },
+  "paraphraseLexicon": {
+    "gorge_gust": [
+      { "text": "突風が岩壁を叩いている", "match": { "wind_speed": 18 }, "weight": 2 },
+      "乾いた風が谷を抜けている"
+    ],
+    "post_banner": [
+      "中継所の風見鶏が鳴っている",
+      "補給箱の積荷が風除けの下に並んでいる"
+    ]
+  },
+  "conversationTemplates": [
+    {
+      "id": "gorge_cleared_note",
+      "trigger": {
+        "sessionConditions": [
+          { "type": "flag", "key": "hazard_cleared_wind_gorge", "value": true },
+          { "type": "variable", "key": "現在段階", "op": "==", "value": "relay_post" }
+        ]
+      },
+      "text": "記録係の補足: {@post_banner}。風の谷を突破した状態で [relay_supply~] に入った。",
+      "insertContext": "append",
+      "priority": 70,
+      "maxUses": 1
+    },
+    {
+      "id": "gorge_detoured_note",
+      "trigger": {
+        "sessionConditions": [
+          { "type": "flag", "key": "hazard_detoured_wind_gorge", "value": true },
+          { "type": "variable", "key": "現在段階", "op": "==", "value": "relay_post" }
+        ]
+      },
+      "text": "記録係の補足: 迂回路を取ったため [relay_supply~] の交渉に時間が残る。",
+      "insertContext": "append",
+      "priority": 65,
+      "maxUses": 1
+    }
+  ],
+  "entities": {
+    "bridge_barometer": {
+      "id": "bridge_barometer",
+      "name": "艦橋の気圧計",
+      "properties": {
+        "pressure_drop": { "key": "pressure_drop", "type": "number", "defaultValue": 16 }
+      },
+      "description": "急激な下降を示す観測計器"
+    },
+    "gorge_windwall": {
+      "id": "gorge_windwall",
+      "name": "風の谷の狭隘路",
+      "properties": {
+        "gust_force": { "key": "gust_force", "type": "number", "defaultValue": 24 }
+      },
+      "description": "砂塵と横風が吹き抜ける岩の通路"
+    },
+    "relay_supply": {
+      "id": "relay_supply",
+      "name": "中継所の補給条件",
+      "properties": {
+        "fuel_rate": { "key": "fuel_rate", "type": "number", "defaultValue": 15 }
+      },
+      "description": "補給艇と交わす交換レート表"
+    }
+  },
+  "characters": {
+    "pilot_ren": {
+      "id": "pilot_ren",
+      "name": "操縦手レン",
+      "knowledgeProfiles": [
+        { "domain": "flight", "accuracy": 0.88, "tolerance": 0.15 }
+      ]
+    },
+    "broker_kio": {
+      "id": "broker_kio",
+      "name": "補給係キオ",
+      "knowledgeProfiles": [
+        { "domain": "flight", "accuracy": 0.65, "tolerance": 0.25 }
+      ]
+    }
+  },
+  "beliefs": [
+    { "character": "pilot_ren", "entity": "bridge_barometer", "domain": "flight", "expectations": { "pressure_drop": 8 } },
+    { "character": "broker_kio", "entity": "bridge_barometer", "domain": "flight", "expectations": { "pressure_drop": 14 } },
+    { "character": "pilot_ren", "entity": "gorge_windwall", "domain": "flight", "expectations": { "gust_force": 11 } },
+    { "character": "broker_kio", "entity": "gorge_windwall", "domain": "flight", "expectations": { "gust_force": 18 } },
+    { "character": "pilot_ren", "entity": "relay_supply", "domain": "flight", "expectations": { "fuel_rate": 9 } },
+    { "character": "broker_kio", "entity": "relay_supply", "domain": "flight", "expectations": { "fuel_rate": 13 } }
+  ],
+  "scene": {
+    "place": "艦橋デッキ",
+    "speaker": "航法士",
+    "present": ["pilot_ren", "broker_kio"],
+    "focus": "bridge_barometer"
+  },
+  "stages": [
+    {
+      "id": "bridge_scan",
+      "place": "艦橋デッキ",
+      "speaker": "操縦手レン",
+      "archetype": "anomaly",
+      "present": ["pilot_ren", "broker_kio"],
+      "focus": "bridge_barometer",
+      "continueOn": ["verified"],
+      "transitionText": "気圧低下を確認し、{@gorge_gust}中、風の谷へ向かった。"
+    },
+    {
+      "id": "wind_gorge",
+      "place": "風の谷",
+      "speaker": "操縦手レン",
+      "archetype": "hazard",
+      "present": ["pilot_ren", "broker_kio"],
+      "focus": "gorge_windwall",
+      "continueOn": ["verified", "faded"],
+      "transitionText": "谷を抜けて中継所の交易デッキへ着いた。"
+    },
+    {
+      "id": "relay_post",
+      "place": "中継所デッキ",
+      "speaker": "補給係キオ",
+      "archetype": "exchange",
+      "present": ["pilot_ren", "broker_kio"],
+      "focus": "relay_supply"
+    }
+  ],
+  "wording": {
+    "propertyNames": {
+      "pressure_drop": "気圧差",
+      "gust_force": "突風強度",
+      "fuel_rate": "交換レート"
+    }
+  },
+  "intent": {
+    "include": ["verified"],
+    "ending": "verified"
+  }
+}

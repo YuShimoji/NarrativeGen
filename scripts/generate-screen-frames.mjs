@@ -18,6 +18,7 @@ export const ROUTES = [
   { name: 'ebb-stair', model: 'models/examples/ebb-stair.json', path: ['go_steps', 'wait', 'read', 'signal'] },
   { name: 'cheeseburger-weight', model: 'models/generated/cheeseburger-weight.json', path: ['look_detective_a', 'verify_detective_a'] },
   { name: 'sandstone-expedition', model: 'models/generated/sandstone-expedition.json', path: ['bridge__look_surveyor_ren', 'bridge__verify_surveyor_ren', 'go_alcove', 'alcove__look_surveyor_ren', 'alcove__verify_surveyor_ren'] },
+  { name: 'canyon-traverse-survey', model: 'models/generated/canyon-traverse-survey.json', path: ['bridge_scan__look_pilot_ren', 'bridge_scan__verify_pilot_ren', 'go_wind_gorge', 'wind_gorge__look_pilot_ren', 'wind_gorge__verify_pilot_ren', 'go_relay_post', 'relay_post__look_pilot_ren', 'relay_post__verify_pilot_ren'] },
 ]
 
 export function routeDocument(route) {

@@ -1,0 +1,496 @@
+{
+  "format": "narrativegen-screen-route",
+  "version": 1,
+  "model": "models/generated/canyon-traverse-survey.json",
+  "path": [
+    "bridge_scan__look_pilot_ren",
+    "bridge_scan__verify_pilot_ren",
+    "go_wind_gorge",
+    "wind_gorge__look_pilot_ren",
+    "wind_gorge__verify_pilot_ren",
+    "go_relay_post",
+    "relay_post__look_pilot_ren",
+    "relay_post__verify_pilot_ren"
+  ],
+  "frames": [
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 0,
+      "nodeId": "bridge_scan__start",
+      "choiceId": null,
+      "choiceText": null,
+      "notes": [],
+      "newNote": false,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "艦橋の気圧計がある。操縦手レン、補給係キオがいる。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "bridge_scan__look_pilot_ren",
+              "text": "操縦手レンが見る",
+              "visited": false
+            },
+            {
+              "id": "bridge_scan__look_broker_kio",
+              "text": "補給係キオが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 1,
+      "nodeId": "bridge_scan__s1_look_pilot_ren",
+      "choiceId": "bridge_scan__look_pilot_ren",
+      "choiceText": "操縦手レンが見る",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは艦橋の気圧計を見る。気圧差は8のはずだと思っていた。実際は16。操縦手レンは違和感を覚える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "bridge_scan__verify_pilot_ren",
+              "text": "操縦手レンが確かめる",
+              "visited": false
+            },
+            {
+              "id": "bridge_scan__tell_pilot_ren_broker_kio",
+              "text": "操縦手レンが補給係キオに話す",
+              "visited": false
+            },
+            {
+              "id": "bridge_scan__look_broker_kio",
+              "text": "補給係キオが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 2,
+      "nodeId": "bridge_scan__s3_verify_pilot_ren",
+      "choiceId": "bridge_scan__verify_pilot_ren",
+      "choiceText": "操縦手レンが確かめる",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは艦橋の気圧計の気圧差を確かめる。16。見込みの8とは違っていた。"
+          }
+        ],
+        [
+          {
+            "text": "違和感は確かめられ、事実として残った。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "go_wind_gorge",
+              "text": "気圧低下を確認し、突風が岩壁を叩いている中、風の谷へ向かった。",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 3,
+      "nodeId": "wind_gorge__start",
+      "choiceId": "go_wind_gorge",
+      "choiceText": "気圧低下を確認し、突風が岩壁を叩いている中、風の谷へ向かった。",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        }
+      ],
+      "newNote": false,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "前方には風の谷の狭隘路という障害がある。操縦手レン、補給係キオが状況を見ている。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "wind_gorge__look_pilot_ren",
+              "text": "操縦手レンが状況を読む",
+              "visited": false
+            },
+            {
+              "id": "wind_gorge__look_broker_kio",
+              "text": "補給係キオが状況を読む",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 4,
+      "nodeId": "wind_gorge__s1_look_pilot_ren",
+      "choiceId": "wind_gorge__look_pilot_ren",
+      "choiceText": "操縦手レンが状況を読む",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは風の谷の狭隘路の危険を読む。突風強度は11のはずだったが実際は24。警戒が必要になる。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "wind_gorge__verify_pilot_ren",
+              "text": "操縦手レンが対策して突破する",
+              "visited": false
+            },
+            {
+              "id": "wind_gorge__tell_pilot_ren_broker_kio",
+              "text": "操縦手レンが補給係キオに警戒を伝える",
+              "visited": false
+            },
+            {
+              "id": "wind_gorge__ask_broker_kio_pilot_ren",
+              "text": "補給係キオが操縦手レンに見立てを聞く",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 5,
+      "nodeId": "wind_gorge__s3_verify_pilot_ren",
+      "choiceId": "wind_gorge__verify_pilot_ren",
+      "choiceText": "操縦手レンが対策して突破する",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "操縦手レン",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは風の谷の狭隘路の突風強度(24)に合わせて対策を講じ、安全な通過路を開く。"
+          }
+        ],
+        [
+          {
+            "text": "危険に対策を講じて突破した。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "go_relay_post",
+              "text": "谷を抜けて中継所の交易デッキへ着いた。",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 6,
+      "nodeId": "relay_post__start",
+      "choiceId": "go_relay_post",
+      "choiceText": "谷を抜けて中継所の交易デッキへ着いた。",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        }
+      ],
+      "newNote": false,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "補給係キオ",
+      "paragraphs": [
+        [
+          {
+            "text": "中継所の補給条件を前に、操縦手レン、補給係キオが条件の交渉を始める。 記録係の補足: 補給箱の積荷が風除けの下に並んでいる。風の谷を突破した状態で fuel_rate: 15 に入った。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "relay_post__look_pilot_ren",
+              "text": "操縦手レンが条件を見極める",
+              "visited": false
+            },
+            {
+              "id": "relay_post__look_broker_kio",
+              "text": "補給係キオが条件を見極める",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 7,
+      "nodeId": "relay_post__s1_look_pilot_ren",
+      "choiceId": "relay_post__look_pilot_ren",
+      "choiceText": "操縦手レンが条件を見極める",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "補給係キオ",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは中継所の補給条件の提示値を見る。交換レートは9と見込んでいたが実際は15。折り合いが必要になる。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "relay_post__verify_pilot_ren",
+              "text": "操縦手レンが条件を詰めて合意する",
+              "visited": false
+            },
+            {
+              "id": "relay_post__tell_pilot_ren_broker_kio",
+              "text": "操縦手レンが補給係キオに評価を共有する",
+              "visited": false
+            },
+            {
+              "id": "relay_post__look_broker_kio",
+              "text": "補給係キオが条件を見極める",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 8,
+      "nodeId": "relay_post__s3_verify_pilot_ren",
+      "choiceId": "relay_post__verify_pilot_ren",
+      "choiceText": "操縦手レンが条件を詰めて合意する",
+      "notes": [
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンの違和感"
+        },
+        {
+          "source": "操縦手レン",
+          "text": "操縦手レンが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": true,
+      "header": null,
+      "place": "",
+      "speaker": "補給係キオ",
+      "paragraphs": [
+        [
+          {
+            "text": "操縦手レンは中継所の補給条件の交換レート(15)を踏まえて条件を詰め、取り決めに合意する。"
+          }
+        ],
+        [
+          {
+            "text": "条件の摺り合わせが成立した。"
+          }
+        ]
+      ],
+      "choiceGroups": []
+    }
+  ]
+}

@@ -4,12 +4,15 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import {
   applyChoice,
+  applyExpressionLayerToPremise,
   checkModel,
   clearSessionCaches,
   explainAction,
+  extractExpressionLayer,
   generateStory,
   getAvailableChoices,
   loadModel,
+  regenerateWithExpression,
   resolveNarrativeDisplayText,
   resolveNarrativeDisplayTextTracked,
   startSession,
@@ -318,5 +321,71 @@ describe('premise-story (SP-PREMISE-001)', { timeout: 30_000 }, () => {
     expect(texts[2]).toContain('乾いた砂風')
     expect(texts[2]).toContain('erosion: 18')
     expect(texts[3]).toContain('記録係のメモ')
+  })
+
+  it('supports modular stage archetypes (hazard, exchange, inquiry) and keeps default anomaly byte-identical', () => {
+    const burgerModel = JSON.parse(fs.readFileSync(path.join(repoRoot, 'models/generated/cheeseburger-weight-hearsay.json'), 'utf-8'))
+    expect(generateStory(readPremise('cheeseburger-weight-hearsay')).model).toEqual(burgerModel)
+
+    const multi = readPremise('canyon-traverse-survey')
+    const generated = generateStory(multi)
+    expect(generated.model.flags).toMatchObject({
+      hazard_cleared_wind_gorge: false,
+      hazard_detoured_wind_gorge: false,
+      deal_settled_relay_post: false,
+      deal_declined_relay_post: false,
+    })
+
+    const check = checkModel(generated.model)
+    expect(check.stuck).toEqual([])
+    expect(check.missingTargets).toEqual([])
+    expect(check.unresolvedRefs).toEqual([])
+    expect(check.errors).toEqual([])
+
+    const hazardAction = generated.derivation.mainLine.find((s) => s.from.startsWith('wind_gorge__'))!.action
+    expect(hazardAction.archetype).toBe('hazard')
+    expect(explainAction(multi, hazardAction).label).toContain('状況を読む')
+
+    const inquiryPremise = structuredClone(readPremise('cheeseburger-weight'))
+    inquiryPremise.scene.archetype = 'inquiry'
+    const inquiryStory = generateStory(inquiryPremise)
+    expect(inquiryStory.model.flags).toMatchObject({ [`inquiry_recorded_${inquiryPremise.scene.focus}`]: false })
+    expect(inquiryStory.derivation.mainLine[0].action.archetype).toBe('inquiry')
+    expect(explainAction(inquiryPremise, inquiryStory.derivation.mainLine[0].action).label).toContain('証言の手掛かりを見る')
+  })
+
+  it('separates skeleton regeneration from authored expression layer (A1)', () => {
+    const basePremise = readPremise('canyon-traverse-survey')
+    const initial = generateStory(basePremise)
+    const editedModel = structuredClone(initial.model)
+    editedModel.paraphraseLexicon = {
+      ...(editedModel.paraphraseLexicon ?? {}),
+      gorge_gust: ['手書き修正された突風描写'],
+    }
+    editedModel.conversationTemplates = [
+      ...(editedModel.conversationTemplates ?? []),
+      {
+        id: 'author_added_tpl',
+        trigger: { sessionConditions: [] },
+        text: '追記表現: {@gorge_gust}',
+        insertContext: 'append',
+        priority: 80,
+        maxUses: 1,
+      },
+    ]
+    editedModel.entities!.gorge_windwall.description = '作者が整えた風の谷の説明文'
+
+    const updatedPremise = structuredClone(basePremise)
+    updatedPremise.entities.bridge_barometer.properties!.pressure_drop.defaultValue = 22
+    const regenerated = regenerateWithExpression(updatedPremise, editedModel)
+
+    expect(regenerated.model.entities!.bridge_barometer.properties!.pressure_drop.defaultValue).toBe(22)
+    expect(regenerated.model.paraphraseLexicon!.gorge_gust).toEqual(['手書き修正された突風描写'])
+    expect(regenerated.model.conversationTemplates!.some((t) => t.id === 'author_added_tpl')).toBe(true)
+    expect(regenerated.model.entities!.gorge_windwall.description).toBe('作者が整えた風の谷の説明文')
+
+    const extracted = extractExpressionLayer(editedModel, basePremise)
+    const merged = applyExpressionLayerToPremise(updatedPremise, extracted)
+    expect(merged.paraphraseLexicon!.gorge_gust).toEqual(['手書き修正された突風描写'])
   })
 })

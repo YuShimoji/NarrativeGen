@@ -152,11 +152,29 @@ test('lexicon slots, conversation templates, snippets, and multi-stage premise b
     environmentValue: '0.2',
     lexiconKey: 'air_feel',
     lexiconVariants: ['乾いた風', '突風'],
+    firstArchetype: 'hazard',
+    nextArchetype: 'exchange',
     nextThing: '砂岩層',
     nextProperty: '風化',
     nextActual: 18,
   })
   assert.equal(multi.stages.length, 2)
+  assert.equal(multi.stages[0].archetype, 'hazard')
+  assert.equal(multi.stages[1].archetype, 'exchange')
   assert.equal(multi.environment.humidity, 0.2)
   assert.deepEqual(multi.paraphraseLexicon.air_feel, ['乾いた風', '突風'])
+
+  const rebuiltInitial = edit.rebuildSkeletonFromPremise(multi, { entities: multi.entities, paraphraseLexicon: multi.paraphraseLexicon })
+  const authoredModel = structuredClone(rebuiltInitial.model)
+  edit.setLexiconSlotVariants(authoredModel, 'air_feel', ['作者が書いた風の表現'])
+  edit.addConversationTemplate(authoredModel, '追記: {@air_feel}')
+  authoredModel.entities.thing.description = '再生成で残る説明'
+
+  const nextPremise = structuredClone(multi)
+  nextPremise.entities.thing.properties.value.defaultValue = 20
+  const rebuilt = edit.rebuildSkeletonFromPremise(nextPremise, authoredModel, { stripLabels: true })
+  assert.equal(rebuilt.model.entities.thing.properties.value.defaultValue, 20)
+  assert.deepEqual(rebuilt.model.paraphraseLexicon.air_feel, ['作者が書いた風の表現'])
+  assert.equal(rebuilt.model.conversationTemplates.length, 1)
+  assert.equal(rebuilt.model.entities.thing.description, '再生成で残る説明')
 })

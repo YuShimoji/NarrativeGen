@@ -1,7 +1,7 @@
 import { beatLabel, endingLabel, explainAction, generateStory } from '@narrativegen/engine-ts/browser'
 import sample from '../../../models/premises/cheeseburger-weight-hearsay.json'
 import { esc, num } from './format.js'
-import { customFocus, customProperty, intentBeats, intentEndings, makeMultiPremise, makePremise, readPremiseFile } from './premise-form.js'
+import { archetypeLabel, customFocus, customProperty, intentBeats, intentEndings, makeMultiPremise, makePremise, readPremiseFile, stageArchetypes } from './premise-form.js'
 import { downloadJson, openTrialTab } from './studio-files.js'
 
 const form = document.getElementById('draft-form')
@@ -36,6 +36,11 @@ document.getElementById('draft-beats').innerHTML = intentBeats.map((beat) =>
   `<label><input type="checkbox" name="intent-beat" value="${beat}" />${esc(beatLabel(beat))}</label>`).join('')
 intentEnding.innerHTML = '<option value="">指定しない</option>' + intentEndings.map((ending) =>
   `<option value="${ending}">${esc(endingLabel(ending))}</option>`).join('')
+const archetypeOptions = stageArchetypes.map((a) => `<option value="${a}">${esc(archetypeLabel(a))}</option>`).join('')
+for (const selName of ['stage1-archetype', 'stage2-archetype']) {
+  const sel = form.elements.namedItem(selName)
+  if (sel) sel.innerHTML = archetypeOptions
+}
 const intentChecks = Array.from(form.querySelectorAll('input[name="intent-beat"]'))
 
 function field(id, personLabel, key, label, value, attributes, className = '') {
@@ -122,6 +127,8 @@ function readCustom(fields) {
     environmentValue: fields.get('env-value')?.trim(),
     lexiconKey: fields.get('lex-key')?.trim(),
     lexiconVariants: rawVariants ? rawVariants.split(/[、,\n]/).map((s) => s.trim()).filter(Boolean) : [],
+    firstArchetype: fields.get('stage1-archetype') || 'anomaly',
+    nextArchetype: fields.get('stage2-archetype') || 'anomaly',
     nextThing: fields.get('next-thing')?.trim(),
     nextProperty: fields.get('next-property')?.trim(),
     nextActual: rawNextActual ? Number(rawNextActual) : Number(fields.get('actual')),

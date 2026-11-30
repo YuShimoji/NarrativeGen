@@ -2,7 +2,8 @@
   "name": "NarrativeGen",
   "rootNamespace": "NarrativeGen",
   "references": [
-    "Unity.TextMeshPro"
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

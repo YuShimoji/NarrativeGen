@@ -1,6 +1,7 @@
 // Model edits used by the Studio editor. Every function changes the given model
 // in place (the Studio owns its own copy) and keeps key order of untouched parts,
 // so a saved file differs from the original only where the author edited.
+import { applyExpressionLayerToPremise, extractExpressionLayer, generateStory } from '@narrativegen/engine-ts/browser'
 
 function node(model, nodeId) {
   const n = model.nodes?.[nodeId]
@@ -514,4 +515,16 @@ export function stripGeneratedChoiceLabels(model) {
       choice.text = choiceWording(choice.text)
     }
   }
+}
+
+/**
+ * Rebuild structural node graph from premise while preserving human-authored expression
+ * (lexicon, conversation templates, wording patterns, and entity descriptions).
+ */
+export function rebuildSkeletonFromPremise(premise, currentModel, { stripLabels = false, seed } = {}) {
+  const layer = extractExpressionLayer(currentModel, premise)
+  const mergedPremise = applyExpressionLayerToPremise(premise, layer)
+  const { model, derivation } = generateStory(mergedPremise, seed !== undefined ? { seed } : {})
+  if (stripLabels) stripGeneratedChoiceLabels(model)
+  return { premise: mergedPremise, model, derivation }
 }

@@ -1,0 +1,1577 @@
+{
+  "modelType": "adventure-playthrough",
+  "startNode": "bridge_scan__start",
+  "flags": {
+    "hazard_cleared_wind_gorge": false,
+    "hazard_detoured_wind_gorge": false,
+    "deal_settled_relay_post": false,
+    "deal_declined_relay_post": false
+  },
+  "resources": {},
+  "variables": {
+    "場所": "艦橋デッキ",
+    "現在段階": "bridge_scan",
+    "wind_speed": 18,
+    "visibility": "clear"
+  },
+  "entities": {
+    "bridge_barometer": {
+      "id": "bridge_barometer",
+      "name": "艦橋の気圧計",
+      "properties": {
+        "pressure_drop": {
+          "key": "pressure_drop",
+          "type": "number",
+          "defaultValue": 16
+        }
+      },
+      "description": "急激な下降を示す観測計器"
+    },
+    "gorge_windwall": {
+      "id": "gorge_windwall",
+      "name": "風の谷の狭隘路",
+      "properties": {
+        "gust_force": {
+          "key": "gust_force",
+          "type": "number",
+          "defaultValue": 24
+        }
+      },
+      "description": "砂塵と横風が吹き抜ける岩の通路"
+    },
+    "relay_supply": {
+      "id": "relay_supply",
+      "name": "中継所の補給条件",
+      "properties": {
+        "fuel_rate": {
+          "key": "fuel_rate",
+          "type": "number",
+          "defaultValue": 15
+        }
+      },
+      "description": "補給艇と交わす交換レート表"
+    },
+    "world_env": {
+      "id": "world_env",
+      "name": "環境",
+      "properties": {
+        "wind_speed": {
+          "key": "wind_speed",
+          "type": "number",
+          "defaultValue": 18
+        },
+        "visibility": {
+          "key": "visibility",
+          "type": "string",
+          "defaultValue": "clear"
+        }
+      }
+    }
+  },
+  "characters": {
+    "pilot_ren": {
+      "id": "pilot_ren",
+      "name": "操縦手レン",
+      "knowledgeProfiles": [
+        {
+          "domain": "flight",
+          "accuracy": 0.88,
+          "tolerance": 0.15
+        },
+        {
+          "domain": "flight+bridge_scan+broker_kio",
+          "accuracy": 0.88,
+          "tolerance": 0.192484
+        },
+        {
+          "domain": "flight+wind_gorge+broker_kio",
+          "accuracy": 0.88,
+          "tolerance": 0.192484
+        }
+      ]
+    },
+    "broker_kio": {
+      "id": "broker_kio",
+      "name": "補給係キオ",
+      "knowledgeProfiles": [
+        {
+          "domain": "flight",
+          "accuracy": 0.65,
+          "tolerance": 0.25
+        },
+        {
+          "domain": "flight+bridge_scan+pilot_ren",
+          "accuracy": 0.65,
+          "tolerance": 0.192484
+        },
+        {
+          "domain": "flight+wind_gorge+pilot_ren",
+          "accuracy": 0.65,
+          "tolerance": 0.192484
+        },
+        {
+          "domain": "flight+relay_post+pilot_ren",
+          "accuracy": 0.65,
+          "tolerance": 0.192484
+        }
+      ]
+    }
+  },
+  "knowledgeRules": {
+    "belief_bridge_scan__pilot_ren_bridge_barometer": {
+      "character": "pilot_ren",
+      "entity": "bridge_barometer",
+      "domain": "flight",
+      "expectations": {
+        "pressure_drop": 8
+      }
+    },
+    "belief_bridge_scan__broker_kio_bridge_barometer": {
+      "character": "broker_kio",
+      "entity": "bridge_barometer",
+      "domain": "flight",
+      "expectations": {
+        "pressure_drop": 14
+      }
+    },
+    "belief_wind_gorge__pilot_ren_gorge_windwall": {
+      "character": "pilot_ren",
+      "entity": "gorge_windwall",
+      "domain": "flight",
+      "expectations": {
+        "gust_force": 11
+      }
+    },
+    "belief_wind_gorge__broker_kio_gorge_windwall": {
+      "character": "broker_kio",
+      "entity": "gorge_windwall",
+      "domain": "flight",
+      "expectations": {
+        "gust_force": 18
+      }
+    },
+    "belief_relay_post__pilot_ren_relay_supply": {
+      "character": "pilot_ren",
+      "entity": "relay_supply",
+      "domain": "flight",
+      "expectations": {
+        "fuel_rate": 9
+      }
+    },
+    "belief_relay_post__broker_kio_relay_supply": {
+      "character": "broker_kio",
+      "entity": "relay_supply",
+      "domain": "flight",
+      "expectations": {
+        "fuel_rate": 13
+      }
+    }
+  },
+  "nodes": {
+    "bridge_scan__start": {
+      "id": "bridge_scan__start",
+      "text": "[bridge_barometer]がある。操縦手レン、補給係キオがいる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__look_pilot_ren",
+          "text": "操縦手レンが見る 〔蓋然 58%〕",
+          "target": "bridge_scan__s1_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "bridge_barometer",
+              "domain": "flight",
+              "expectations": {
+                "pressure_drop": 8
+              },
+              "eventId": "bridge_scan__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "bridge_scan__look_broker_kio",
+          "text": "補給係キオが見る 〔蓋然 42%〕",
+          "target": "bridge_scan__s2_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "bridge_barometer",
+              "domain": "flight",
+              "expectations": {
+                "pressure_drop": 14
+              },
+              "eventId": "bridge_scan__notice_broker_kio",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s1_look_pilot_ren": {
+      "id": "bridge_scan__s1_look_pilot_ren",
+      "text": "操縦手レンは[bridge_barometer]を見る。気圧差は[bridge_scan__notice_pilot_ren.expected_value]のはずだと思っていた。実際は[bridge_scan__notice_pilot_ren.actual_value]。操縦手レンは違和感を覚える。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__verify_pilot_ren",
+          "text": "操縦手レンが確かめる 〔蓋然 31%〕",
+          "target": "bridge_scan__s3_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "primary_property": {
+                  "defaultValue": "pressure_drop"
+                },
+                "actual_value": {
+                  "defaultValue": 16
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge_scan__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに話す 〔蓋然 35%〕",
+          "target": "bridge_scan__s4_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "outcome": {
+                  "defaultValue": "heard"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge_scan__look_broker_kio",
+          "text": "補給係キオが見る 〔蓋然 23%〕",
+          "target": "bridge_scan__s5_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "bridge_barometer",
+              "domain": "flight",
+              "expectations": {
+                "pressure_drop": 14
+              },
+              "eventId": "bridge_scan__notice_broker_kio",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s2_look_broker_kio": {
+      "id": "bridge_scan__s2_look_broker_kio",
+      "text": "補給係キオは[bridge_barometer]を見る。気圧差は14のはずだと思っていて、実際の[bridge_barometer.pressure_drop]はその見込みの幅に収まる。補給係キオは何も気に留めない。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__look_pilot_ren",
+          "text": "操縦手レンが見る 〔蓋然 100%〕",
+          "target": "bridge_scan__s6_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "bridge_barometer",
+              "domain": "flight",
+              "expectations": {
+                "pressure_drop": 8
+              },
+              "eventId": "bridge_scan__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s3_verify_pilot_ren": {
+      "id": "bridge_scan__s3_verify_pilot_ren",
+      "text": "操縦手レンは[bridge_barometer]の気圧差を確かめる。[bridge_barometer.pressure_drop]。見込みの8とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "go_wind_gorge",
+          "text": "気圧低下を確認し、{@gorge_gust}中、風の谷へ向かった。",
+          "target": "wind_gorge__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "wind_gorge"
+            },
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "風の谷"
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s4_tell_pilot_ren_broker_kio": {
+      "id": "bridge_scan__s4_tell_pilot_ren_broker_kio",
+      "text": "操縦手レンは補給係キオに、[bridge_barometer]の気圧差が思っていたのと違うと話す。補給係キオはまだそれを見ていない。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__look_broker_kio",
+          "text": "補給係キオが見る 〔蓋然 65%〕",
+          "target": "bridge_scan__s7_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "bridge_barometer",
+              "domain": "flight+bridge_scan+pilot_ren",
+              "expectations": {
+                "pressure_drop": 10.54902
+              },
+              "eventId": "bridge_scan__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s5_look_broker_kio": {
+      "id": "bridge_scan__s5_look_broker_kio",
+      "text": "補給係キオは[bridge_barometer]を見る。気圧差は14のはずだと思っていて、実際の[bridge_barometer.pressure_drop]はその見込みの幅に収まる。補給係キオは何も気に留めない。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに話す 〔蓋然 45%〕",
+          "target": "bridge_scan__s8_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_broker_kio",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s6_look_pilot_ren": {
+      "id": "bridge_scan__s6_look_pilot_ren",
+      "text": "操縦手レンは[bridge_barometer]を見る。気圧差は[bridge_scan__notice_pilot_ren.expected_value]のはずだと思っていた。実際は[bridge_scan__notice_pilot_ren.actual_value]。操縦手レンは違和感を覚える。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに話す 〔蓋然 45%〕",
+          "target": "bridge_scan__s8_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_broker_kio",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s7_look_broker_kio": {
+      "id": "bridge_scan__s7_look_broker_kio",
+      "text": "補給係キオは[bridge_barometer]を見る。気圧差は[bridge_scan__notice_broker_kio_heard_pilot_ren.expected_value]のはずだと思っていた。実際は[bridge_scan__notice_broker_kio_heard_pilot_ren.actual_value]。補給係キオは違和感を覚える。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__verify_pilot_ren",
+          "text": "操縦手レンが確かめる 〔蓋然 46%〕",
+          "target": "bridge_scan__s9_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "primary_property": {
+                  "defaultValue": "pressure_drop"
+                },
+                "actual_value": {
+                  "defaultValue": 16
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s8_tell_pilot_ren_broker_kio": {
+      "id": "bridge_scan__s8_tell_pilot_ren_broker_kio",
+      "text": "操縦手レンは補給係キオに、[bridge_barometer]の気圧差が思っていたのと違うと話す。補給係キオは自分で見て何も気に留めなかった。二人の見方は食い違う。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__relook_broker_kio",
+          "text": "補給係キオが見直す 〔蓋然 48%〕",
+          "target": "bridge_scan__s10_relook_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "bridge_barometer",
+              "domain": "flight+bridge_scan+pilot_ren",
+              "expectations": {
+                "pressure_drop": 10.54902
+              },
+              "eventId": "bridge_scan__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s9_verify_pilot_ren": {
+      "id": "bridge_scan__s9_verify_pilot_ren",
+      "text": "操縦手レンは[bridge_barometer]の気圧差を確かめる。[bridge_barometer.pressure_drop]。見込みの8とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "go_wind_gorge",
+          "text": "気圧低下を確認し、{@gorge_gust}中、風の谷へ向かった。",
+          "target": "wind_gorge__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "wind_gorge"
+            },
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "風の谷"
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s10_relook_broker_kio": {
+      "id": "bridge_scan__s10_relook_broker_kio",
+      "text": "補給係キオは操縦手レンの話を踏まえて、[bridge_barometer]をもう一度見る。気圧差は[bridge_scan__notice_broker_kio_heard_pilot_ren.expected_value]のはず。実際は[bridge_scan__notice_broker_kio_heard_pilot_ren.actual_value]。今度は補給係キオも違和感を覚える。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__relook_pilot_ren",
+          "text": "操縦手レンが見直す 〔蓋然 51%〕",
+          "target": "bridge_scan__s11_relook_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "bridge_barometer",
+              "domain": "flight+bridge_scan+broker_kio",
+              "expectations": {
+                "pressure_drop": 10.54902
+              },
+              "eventId": "bridge_scan__notice_pilot_ren_heard_broker_kio",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s11_relook_pilot_ren": {
+      "id": "bridge_scan__s11_relook_pilot_ren",
+      "text": "操縦手レンは補給係キオの話を踏まえて、[bridge_barometer]をもう一度見る。気圧差は[bridge_scan__notice_pilot_ren_heard_broker_kio.expected_value]のはず。実際は[bridge_scan__notice_pilot_ren_heard_broker_kio.actual_value]。操縦手レンの違和感は残る。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "bridge_scan__verify_pilot_ren",
+          "text": "操縦手レンが確かめる 〔蓋然 46%〕",
+          "target": "bridge_scan__s12_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge_scan__notice_pilot_ren_heard_broker_kio",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge_scan__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "bridge_barometer"
+                },
+                "primary_property": {
+                  "defaultValue": "pressure_drop"
+                },
+                "actual_value": {
+                  "defaultValue": 16
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge_scan__s12_verify_pilot_ren": {
+      "id": "bridge_scan__s12_verify_pilot_ren",
+      "text": "操縦手レンは[bridge_barometer]の気圧差を確かめる。[bridge_barometer.pressure_drop]。見込みの10.54902とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "go_wind_gorge",
+          "text": "気圧低下を確認し、{@gorge_gust}中、風の谷へ向かった。",
+          "target": "wind_gorge__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "wind_gorge"
+            },
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "風の谷"
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__start": {
+      "id": "wind_gorge__start",
+      "text": "前方には[gorge_windwall]という障害がある。操縦手レン、補給係キオが状況を見ている。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__look_pilot_ren",
+          "text": "操縦手レンが状況を読む 〔蓋然 58%〕",
+          "target": "wind_gorge__s1_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "gorge_windwall",
+              "domain": "flight",
+              "expectations": {
+                "gust_force": 11
+              },
+              "eventId": "wind_gorge__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "wind_gorge__look_broker_kio",
+          "text": "補給係キオが状況を読む 〔蓋然 42%〕",
+          "target": "wind_gorge__s2_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "gorge_windwall",
+              "domain": "flight",
+              "expectations": {
+                "gust_force": 18
+              },
+              "eventId": "wind_gorge__notice_broker_kio",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s1_look_pilot_ren": {
+      "id": "wind_gorge__s1_look_pilot_ren",
+      "text": "操縦手レンは[gorge_windwall]の危険を読む。突風強度は[wind_gorge__notice_pilot_ren.expected_value]のはずだったが実際は[wind_gorge__notice_pilot_ren.actual_value]。警戒が必要になる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__verify_pilot_ren",
+          "text": "操縦手レンが対策して突破する 〔蓋然 24%〕",
+          "target": "wind_gorge__s3_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "primary_property": {
+                  "defaultValue": "gust_force"
+                },
+                "actual_value": {
+                  "defaultValue": 24
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "hazard_cleared_wind_gorge",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "wind_gorge__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに警戒を伝える 〔蓋然 32%〕",
+          "target": "wind_gorge__s4_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "outcome": {
+                  "defaultValue": "heard"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "wind_gorge__ask_broker_kio_pilot_ren",
+          "text": "補給係キオが操縦手レンに見立てを聞く 〔蓋然 17%〕",
+          "target": "wind_gorge__s5_ask_broker_kio_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__ask_broker_kio_pilot_ren",
+              "name": "補給係キオが操縦手レンに尋ねた",
+              "properties": {
+                "asker": {
+                  "defaultValue": "broker_kio"
+                },
+                "answerer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s2_look_broker_kio": {
+      "id": "wind_gorge__s2_look_broker_kio",
+      "text": "補給係キオは[gorge_windwall]の危険を読む。突風強度は[wind_gorge__notice_broker_kio.expected_value]のはずだったが実際は[wind_gorge__notice_broker_kio.actual_value]。警戒が必要になる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__look_pilot_ren",
+          "text": "操縦手レンが状況を読む 〔蓋然 47%〕",
+          "target": "wind_gorge__s6_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "gorge_windwall",
+              "domain": "flight",
+              "expectations": {
+                "gust_force": 11
+              },
+              "eventId": "wind_gorge__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s3_verify_pilot_ren": {
+      "id": "wind_gorge__s3_verify_pilot_ren",
+      "text": "操縦手レンは[gorge_windwall]の突風強度([gorge_windwall.gust_force])に合わせて対策を講じ、安全な通過路を開く。\n\n危険に対策を講じて突破した。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "go_relay_post",
+          "text": "谷を抜けて中継所の交易デッキへ着いた。",
+          "target": "relay_post__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "relay_post"
+            },
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "中継所デッキ"
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s4_tell_pilot_ren_broker_kio": {
+      "id": "wind_gorge__s4_tell_pilot_ren_broker_kio",
+      "text": "操縦手レンは補給係キオに、[gorge_windwall]の突風強度が危険域にあると伝える。補給係キオはまだ見ていない。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__look_broker_kio",
+          "text": "補給係キオが状況を読む 〔蓋然 56%〕",
+          "target": "wind_gorge__s7_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "gorge_windwall",
+              "domain": "flight+wind_gorge+pilot_ren",
+              "expectations": {
+                "gust_force": 13.973856
+              },
+              "eventId": "wind_gorge__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s5_ask_broker_kio_pilot_ren": {
+      "id": "wind_gorge__s5_ask_broker_kio_pilot_ren",
+      "text": "補給係キオは操縦手レンに[gorge_windwall]をどう抜けるか見立てを聞く。操縦手レンは突風強度の異常を挙げる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__look_broker_kio",
+          "text": "補給係キオが状況を読む 〔蓋然 56%〕",
+          "target": "wind_gorge__s7_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "gorge_windwall",
+              "domain": "flight+wind_gorge+pilot_ren",
+              "expectations": {
+                "gust_force": 13.973856
+              },
+              "eventId": "wind_gorge__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s6_look_pilot_ren": {
+      "id": "wind_gorge__s6_look_pilot_ren",
+      "text": "操縦手レンは[gorge_windwall]の危険を読む。突風強度は[wind_gorge__notice_pilot_ren.expected_value]のはずだったが実際は[wind_gorge__notice_pilot_ren.actual_value]。警戒が必要になる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに警戒を伝える 〔蓋然 37%〕",
+          "target": "wind_gorge__s8_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_broker_kio",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "outcome": {
+                  "defaultValue": "shared"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s7_look_broker_kio": {
+      "id": "wind_gorge__s7_look_broker_kio",
+      "text": "補給係キオは[gorge_windwall]の危険を読む。突風強度は[wind_gorge__notice_broker_kio_heard_pilot_ren.expected_value]のはずだったが実際は[wind_gorge__notice_broker_kio_heard_pilot_ren.actual_value]。警戒が必要になる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__tell_broker_kio_pilot_ren",
+          "text": "補給係キオが操縦手レンに警戒を伝える 〔蓋然 28%〕",
+          "target": "wind_gorge__s9_tell_broker_kio_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_broker_kio_heard_pilot_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__tell_broker_kio_pilot_ren",
+              "name": "補給係キオが操縦手レンに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "broker_kio"
+                },
+                "listener": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "outcome": {
+                  "defaultValue": "shared"
+                },
+                "severity": {
+                  "defaultValue": 75
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s8_tell_pilot_ren_broker_kio": {
+      "id": "wind_gorge__s8_tell_pilot_ren_broker_kio",
+      "text": "操縦手レンは補給係キオに[gorge_windwall]の危険を伝え、補給係キオも同じ懸念を抱いていたと分かる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__relook_broker_kio",
+          "text": "補給係キオが進路を見直す 〔蓋然 36%〕",
+          "target": "wind_gorge__s10_relook_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "gorge_windwall",
+              "domain": "flight+wind_gorge+pilot_ren",
+              "expectations": {
+                "gust_force": 13.973856
+              },
+              "eventId": "wind_gorge__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s9_tell_broker_kio_pilot_ren": {
+      "id": "wind_gorge__s9_tell_broker_kio_pilot_ren",
+      "text": "補給係キオは操縦手レンに[gorge_windwall]の危険を伝え、操縦手レンも同じ懸念を抱いていたと分かる。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__relook_pilot_ren",
+          "text": "操縦手レンが進路を見直す 〔蓋然 41%〕",
+          "target": "wind_gorge__s11_relook_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "gorge_windwall",
+              "domain": "flight+wind_gorge+broker_kio",
+              "expectations": {
+                "gust_force": 13.973856
+              },
+              "eventId": "wind_gorge__notice_pilot_ren_heard_broker_kio",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s10_relook_broker_kio": {
+      "id": "wind_gorge__s10_relook_broker_kio",
+      "text": "補給係キオは操縦手レンの話を踏まえて[gorge_windwall]を見直す。やはり実際は[wind_gorge__notice_broker_kio_heard_pilot_ren.actual_value]で危険が残る。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__relook_pilot_ren",
+          "text": "操縦手レンが進路を見直す 〔蓋然 41%〕",
+          "target": "wind_gorge__s11_relook_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "gorge_windwall",
+              "domain": "flight+wind_gorge+broker_kio",
+              "expectations": {
+                "gust_force": 13.973856
+              },
+              "eventId": "wind_gorge__notice_pilot_ren_heard_broker_kio",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s11_relook_pilot_ren": {
+      "id": "wind_gorge__s11_relook_pilot_ren",
+      "text": "操縦手レンは補給係キオの話を踏まえて[gorge_windwall]を見直す。やはり実際は[wind_gorge__notice_pilot_ren_heard_broker_kio.actual_value]で危険が残る。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "wind_gorge__verify_pilot_ren",
+          "text": "操縦手レンが対策して突破する 〔蓋然 33%〕",
+          "target": "wind_gorge__s12_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "wind_gorge__notice_pilot_ren_heard_broker_kio",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "wind_gorge__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "gorge_windwall"
+                },
+                "primary_property": {
+                  "defaultValue": "gust_force"
+                },
+                "actual_value": {
+                  "defaultValue": 24
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "hazard_cleared_wind_gorge",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "wind_gorge__s12_verify_pilot_ren": {
+      "id": "wind_gorge__s12_verify_pilot_ren",
+      "text": "操縦手レンは[gorge_windwall]の突風強度([gorge_windwall.gust_force])に合わせて対策を講じ、安全な通過路を開く。\n\n危険に対策を講じて突破した。",
+      "speaker": "操縦手レン",
+      "choices": [
+        {
+          "id": "go_relay_post",
+          "text": "谷を抜けて中継所の交易デッキへ着いた。",
+          "target": "relay_post__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "現在段階",
+              "value": "relay_post"
+            },
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "中継所デッキ"
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__start": {
+      "id": "relay_post__start",
+      "text": "[relay_supply]を前に、操縦手レン、補給係キオが条件の交渉を始める。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__look_pilot_ren",
+          "text": "操縦手レンが条件を見極める 〔蓋然 58%〕",
+          "target": "relay_post__s1_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "relay_supply",
+              "domain": "flight",
+              "expectations": {
+                "fuel_rate": 9
+              },
+              "eventId": "relay_post__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "relay_post__look_broker_kio",
+          "text": "補給係キオが条件を見極める 〔蓋然 42%〕",
+          "target": "relay_post__s2_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "relay_supply",
+              "domain": "flight",
+              "expectations": {
+                "fuel_rate": 13
+              },
+              "eventId": "relay_post__notice_broker_kio",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s1_look_pilot_ren": {
+      "id": "relay_post__s1_look_pilot_ren",
+      "text": "操縦手レンは[relay_supply]の提示値を見る。交換レートは[relay_post__notice_pilot_ren.expected_value]と見込んでいたが実際は[relay_post__notice_pilot_ren.actual_value]。折り合いが必要になる。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__verify_pilot_ren",
+          "text": "操縦手レンが条件を詰めて合意する 〔蓋然 27%〕",
+          "target": "relay_post__s3_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "relay_post__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "relay_post__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "relay_supply"
+                },
+                "primary_property": {
+                  "defaultValue": "fuel_rate"
+                },
+                "actual_value": {
+                  "defaultValue": 15
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "deal_settled_relay_post",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": "relay_post__tell_pilot_ren_broker_kio",
+          "text": "操縦手レンが補給係キオに評価を共有する 〔蓋然 27%〕",
+          "target": "relay_post__s4_tell_pilot_ren_broker_kio",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "relay_post__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "relay_post__tell_pilot_ren_broker_kio",
+              "name": "操縦手レンが補給係キオに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "pilot_ren"
+                },
+                "listener": {
+                  "defaultValue": "broker_kio"
+                },
+                "source_entity": {
+                  "defaultValue": "relay_supply"
+                },
+                "outcome": {
+                  "defaultValue": "heard"
+                },
+                "severity": {
+                  "defaultValue": 89
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "relay_post__look_broker_kio",
+          "text": "補給係キオが条件を見極める 〔蓋然 22%〕",
+          "target": "relay_post__s5_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "relay_supply",
+              "domain": "flight",
+              "expectations": {
+                "fuel_rate": 13
+              },
+              "eventId": "relay_post__notice_broker_kio",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s2_look_broker_kio": {
+      "id": "relay_post__s2_look_broker_kio",
+      "text": "補給係キオは[relay_supply]を見る。交換レートは13の見込みに沿う([relay_supply.fuel_rate])ため差し支えないと見る。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__look_pilot_ren",
+          "text": "操縦手レンが条件を見極める 〔蓋然 100%〕",
+          "target": "relay_post__s6_look_pilot_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot_ren",
+              "entity": "relay_supply",
+              "domain": "flight",
+              "expectations": {
+                "fuel_rate": 9
+              },
+              "eventId": "relay_post__notice_pilot_ren",
+              "eventName": "操縦手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s3_verify_pilot_ren": {
+      "id": "relay_post__s3_verify_pilot_ren",
+      "text": "操縦手レンは[relay_supply]の交換レート([relay_supply.fuel_rate])を踏まえて条件を詰め、取り決めに合意する。\n\n条件の摺り合わせが成立した。",
+      "speaker": "補給係キオ"
+    },
+    "relay_post__s4_tell_pilot_ren_broker_kio": {
+      "id": "relay_post__s4_tell_pilot_ren_broker_kio",
+      "text": "操縦手レンは補給係キオに、[relay_supply]の交換レートが相場や条件と違うと伝える。補給係キオはまだ検めていない。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__look_broker_kio",
+          "text": "補給係キオが条件を見極める 〔蓋然 60%〕",
+          "target": "relay_post__s7_look_broker_kio",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker_kio",
+              "entity": "relay_supply",
+              "domain": "flight+relay_post+pilot_ren",
+              "expectations": {
+                "fuel_rate": 10.699346
+              },
+              "eventId": "relay_post__notice_broker_kio_heard_pilot_ren",
+              "eventName": "補給係キオの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s5_look_broker_kio": {
+      "id": "relay_post__s5_look_broker_kio",
+      "text": "補給係キオは[relay_supply]を見る。交換レートは13の見込みに沿う([relay_supply.fuel_rate])ため差し支えないと見る。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__verify_pilot_ren",
+          "text": "操縦手レンが条件を詰めて合意する 〔蓋然 34%〕",
+          "target": "relay_post__s8_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "relay_post__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "relay_post__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "relay_supply"
+                },
+                "primary_property": {
+                  "defaultValue": "fuel_rate"
+                },
+                "actual_value": {
+                  "defaultValue": 15
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "deal_settled_relay_post",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s6_look_pilot_ren": {
+      "id": "relay_post__s6_look_pilot_ren",
+      "text": "操縦手レンは[relay_supply]の提示値を見る。交換レートは[relay_post__notice_pilot_ren.expected_value]と見込んでいたが実際は[relay_post__notice_pilot_ren.actual_value]。折り合いが必要になる。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__verify_pilot_ren",
+          "text": "操縦手レンが条件を詰めて合意する 〔蓋然 34%〕",
+          "target": "relay_post__s8_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "relay_post__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "relay_post__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "relay_supply"
+                },
+                "primary_property": {
+                  "defaultValue": "fuel_rate"
+                },
+                "actual_value": {
+                  "defaultValue": 15
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "deal_settled_relay_post",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s7_look_broker_kio": {
+      "id": "relay_post__s7_look_broker_kio",
+      "text": "補給係キオは[relay_supply]の提示値を見る。交換レートは[relay_post__notice_broker_kio_heard_pilot_ren.expected_value]と見込んでいたが実際は[relay_post__notice_broker_kio_heard_pilot_ren.actual_value]。折り合いが必要になる。",
+      "speaker": "補給係キオ",
+      "choices": [
+        {
+          "id": "relay_post__verify_pilot_ren",
+          "text": "操縦手レンが条件を詰めて合意する 〔蓋然 38%〕",
+          "target": "relay_post__s9_verify_pilot_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "relay_post__notice_pilot_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "relay_post__verify_pilot_ren",
+              "name": "操縦手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "pilot_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "relay_supply"
+                },
+                "primary_property": {
+                  "defaultValue": "fuel_rate"
+                },
+                "actual_value": {
+                  "defaultValue": 15
+                }
+              }
+            },
+            {
+              "type": "setFlag",
+              "key": "deal_settled_relay_post",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "relay_post__s8_verify_pilot_ren": {
+      "id": "relay_post__s8_verify_pilot_ren",
+      "text": "操縦手レンは[relay_supply]の交換レート([relay_supply.fuel_rate])を踏まえて条件を詰め、取り決めに合意する。\n\n条件の摺り合わせが成立した。",
+      "speaker": "補給係キオ"
+    },
+    "relay_post__s9_verify_pilot_ren": {
+      "id": "relay_post__s9_verify_pilot_ren",
+      "text": "操縦手レンは[relay_supply]の交換レート([relay_supply.fuel_rate])を踏まえて条件を詰め、取り決めに合意する。\n\n条件の摺り合わせが成立した。",
+      "speaker": "補給係キオ"
+    }
+  },
+  "paraphraseLexicon": {
+    "gorge_gust": [
+      {
+        "text": "突風が岩壁を叩いている",
+        "match": {
+          "wind_speed": 18
+        },
+        "weight": 2
+      },
+      "乾いた風が谷を抜けている"
+    ],
+    "post_banner": [
+      "中継所の風見鶏が鳴っている",
+      "補給箱の積荷が風除けの下に並んでいる"
+    ]
+  },
+  "conversationTemplates": [
+    {
+      "id": "gorge_cleared_note",
+      "trigger": {
+        "sessionConditions": [
+          {
+            "type": "flag",
+            "key": "hazard_cleared_wind_gorge",
+            "value": true
+          },
+          {
+            "type": "variable",
+            "key": "現在段階",
+            "op": "==",
+            "value": "relay_post"
+          }
+        ]
+      },
+      "text": "記録係の補足: {@post_banner}。風の谷を突破した状態で [relay_supply~] に入った。",
+      "insertContext": "append",
+      "priority": 70,
+      "maxUses": 1
+    },
+    {
+      "id": "gorge_detoured_note",
+      "trigger": {
+        "sessionConditions": [
+          {
+            "type": "flag",
+            "key": "hazard_detoured_wind_gorge",
+            "value": true
+          },
+          {
+            "type": "variable",
+            "key": "現在段階",
+            "op": "==",
+            "value": "relay_post"
+          }
+        ]
+      },
+      "text": "記録係の補足: 迂回路を取ったため [relay_supply~] の交渉に時間が残る。",
+      "insertContext": "append",
+      "priority": 65,
+      "maxUses": 1
+    }
+  ]
+}

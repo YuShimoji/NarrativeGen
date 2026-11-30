@@ -33,10 +33,26 @@ export interface PremiseWording {
   patterns?: Partial<Record<PatternId, string>>
 }
 
+export type StageArchetype = 'anomaly' | 'exchange' | 'hazard' | 'inquiry'
+
+export interface EntityExpressionOverlay {
+  description?: string
+}
+
+export interface StoryExpressionLayer {
+  wording?: PremiseWording
+  stageWording?: Record<string, PremiseWording>
+  paraphraseLexicon?: PropertyAwareLexicon
+  conversationTemplates?: ConversationTemplate[]
+  entityDescriptions?: Record<string, EntityExpressionOverlay>
+}
+
 export interface PremiseStage {
   id: string
   place?: string
   speaker?: string
+  /** stage interaction archetype (default: 'anomaly') */
+  archetype?: StageArchetype
   /** character ids present in this stage */
   present: string[]
   /** the entity in front of them in this stage */
@@ -57,6 +73,8 @@ export interface StoryPremise {
   characters: Record<string, CharacterDef>
   beliefs: PremiseBelief[]
   scene: {
+    /** stage interaction archetype (default: 'anomaly') */
+    archetype?: StageArchetype
     /** character ids that are present, in the order they are named */
     present: string[]
     /** the entity in front of them */
@@ -113,6 +131,7 @@ export interface WeightFactor {
 export interface StoryAction {
   key: string
   kind: StoryActionKind
+  archetype?: StageArchetype
   actor: string
   target?: string
   result?: LookResult | RelookResult | TellResult
@@ -293,6 +312,82 @@ export const DEFAULT_PATTERNS: Record<PatternId, string> = {
   choiceLetGo: '{actor}がそのままにする',
 }
 
+export const ARCHETYPE_PATTERNS: Record<StageArchetype, Partial<Record<PatternId, string>>> = {
+  anomaly: {},
+  hazard: {
+    start: '前方には[{focus}]という障害がある。{present}が状況を見ている。',
+    lookNoticed: '{actor}は[{focus}]の危険を読む。{property}は[{noticeEvent}.expected_value]のはずだったが実際は[{noticeEvent}.actual_value]。警戒が必要になる。',
+    lookMissed: '{actor}は[{focus}]を見るが、{property}は{expected}の見込みと大差なく([{focus}.{propertyKey}])、通り抜けられそうだと見る。',
+    tellHeard: '{actor}は{target}に、[{focus}]の{property}が危険域にあると伝える。{target}はまだ見ていない。',
+    tellShared: '{actor}は{target}に[{focus}]の危険を伝え、{target}も同じ懸念を抱いていたと分かる。',
+    tellDisagreement: '{actor}は{target}に危険を伝えるが、{target}は安全範囲だと見ており判断が割れる。',
+    ask: '{actor}は{target}に[{focus}]をどう抜けるか見立てを聞く。{target}は{property}の異常を挙げる。',
+    relookRealized: '{actor}は{heardFrom}の警戒を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で危険だと分かる。',
+    relookDissolved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。実際の[{focus}.{propertyKey}]は許容範囲に収まり警戒が解ける。',
+    relookConfirmed: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。やはり実際は[{noticeEvent}.actual_value]で危険が残る。',
+    relookUnmoved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直すが、[{focus}.{propertyKey}]は許容範囲に見える。',
+    verify: '{actor}は[{focus}]の{property}([{focus}.{propertyKey}])に合わせて対策を講じ、安全な通過路を開く。',
+    letGo: '{actor}は[{focus}]への強行を避け、安全な迂回路を選ぶ。',
+    endVerified: '危険に対策を講じて突破した。',
+    endFaded: '強行を避けて迂回を選んだ。',
+    endNothing: '障害は予期通りで、そのまま通過できた。',
+    choiceLook: '{actor}が状況を読む',
+    choiceTell: '{actor}が{target}に警戒を伝える',
+    choiceAsk: '{actor}が{target}に見立てを聞く',
+    choiceRelook: '{actor}が進路を見直す',
+    choiceVerify: '{actor}が対策して突破する',
+    choiceLetGo: '{actor}が迂回を選ぶ',
+  },
+  exchange: {
+    start: '[{focus}]を前に、{present}が条件の交渉を始める。',
+    lookNoticed: '{actor}は[{focus}]の提示値を見る。{property}は[{noticeEvent}.expected_value]と見込んでいたが実際は[{noticeEvent}.actual_value]。折り合いが必要になる。',
+    lookMissed: '{actor}は[{focus}]を見る。{property}は{expected}の見込みに沿う([{focus}.{propertyKey}])ため差し支えないと見る。',
+    tellHeard: '{actor}は{target}に、[{focus}]の{property}が相場や条件と違うと伝える。{target}はまだ検めていない。',
+    tellShared: '{actor}は{target}に評価の食い違いを話し、{target}も同じ点を見ていたと確かめる。',
+    tellDisagreement: '{actor}は{target}に条件の違和感を話すが、{target}は妥当だと見て折り合わない。',
+    ask: '{actor}は{target}に、[{focus}]のどの条件が釣り合わないのか尋ねる。{target}は{property}を挙げる。',
+    relookRealized: '{actor}は{heardFrom}の指摘を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で再交渉が必要だと気付く。',
+    relookDissolved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。[{focus}.{propertyKey}]は折り合える範囲に収まる。',
+    relookConfirmed: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。やはり実際は[{noticeEvent}.actual_value]で再調整が要る。',
+    relookUnmoved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を見直すが、[{focus}.{propertyKey}]は予定通りと見る。',
+    verify: '{actor}は[{focus}]の{property}([{focus}.{propertyKey}])を踏まえて条件を詰め、取り決めに合意する。',
+    letGo: '{actor}はこの条件では折り合えないと判断し、取引を見送る。',
+    endVerified: '条件の摺り合わせが成立した。',
+    endFaded: '今回は取り決めを見送って離れた。',
+    endNothing: '条件の食い違いはなく、交渉は発生しなかった。',
+    choiceLook: '{actor}が条件を見極める',
+    choiceTell: '{actor}が{target}に評価を共有する',
+    choiceAsk: '{actor}が{target}に見立てを尋ねる',
+    choiceRelook: '{actor}が条件を見直す',
+    choiceVerify: '{actor}が条件を詰めて合意する',
+    choiceLetGo: '{actor}が取引を見送る',
+  },
+  inquiry: {
+    start: '[{focus}]をめぐり、{present}が聞き込みと照合を行う。',
+    lookNoticed: '{actor}は[{focus}]の証言と現場を比べる。{property}は[{noticeEvent}.expected_value]のはずが実際は[{noticeEvent}.actual_value]。矛盾が見つかる。',
+    lookMissed: '{actor}は[{focus}]を見る。{property}は{expected}という説明通りに([{focus}.{propertyKey}])見える。',
+    tellHeard: '{actor}は{target}に、[{focus}]の{property}で話が合わない点を伝える。{target}はまだ聞いていない。',
+    tellShared: '{actor}は{target}に矛盾を伝え、{target}も別の証言から同じ違和感を掴んでいたと分かる。',
+    tellDisagreement: '{actor}は{target}に矛盾を話すが、{target}は裏が取れていると見て意見が割れる。',
+    ask: '{actor}は{target}に、[{focus}]の証言のどこに食違いがあるか詳しく尋ねる。{target}は{property}を指摘する。',
+    relookRealized: '{actor}は{heardFrom}の証言を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で食違いがはっきりする。',
+    relookDissolved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直す。[{focus}.{propertyKey}]は説明と一致し疑問が晴れる。',
+    relookConfirmed: '{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直す。やはり[{noticeEvent}.actual_value]の食違いが残る。',
+    relookUnmoved: '{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直すが、[{focus}.{propertyKey}]に不審な点を見いだせない。',
+    verify: '{actor}は[{focus}]の{property}([{focus}.{propertyKey}])の裏付けを取り、見込みの{expected}との差を記録する。',
+    letGo: '{actor}はこれ以上の追及を控え、聞き込みを切り上げる。',
+    endVerified: '裏付けが取れ、記録として残った。',
+    endFaded: '裏付けを取れないまま聞き込みを終えた。',
+    endNothing: '証言に食違いはなく、それ以上の調査は不要だった。',
+    choiceLook: '{actor}が証言の手掛かりを見る',
+    choiceTell: '{actor}が{target}に食違いを伝える',
+    choiceAsk: '{actor}が{target}に詳しく尋ねる',
+    choiceRelook: '{actor}が証言を照らし合わせる',
+    choiceVerify: '{actor}が裏付けを記録する',
+    choiceLetGo: '{actor}が聞き込みを切り上げる',
+  },
+}
+
 interface State {
   /** person -> key of the accounts they had heard at their latest look */
   looked: Record<string, string>
@@ -331,6 +426,7 @@ interface View {
 
 interface World {
   people: Participant[]
+  archetype: StageArchetype
   view(person: string, sources: string[]): View | null
   /** the same expectation, addressed by the key a state stores */
   viewAt(person: string, key: string): View | null
@@ -373,6 +469,7 @@ interface StagePrefixOptions {
   stageId: string
   place?: string
   speakerOverride?: string
+  archetype?: StageArchetype
 }
 
 /**
@@ -455,7 +552,8 @@ function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: S
     }
     return found
   }
-  return { people, view: (person, sources) => viewAt(person, keyOf(sources)), viewAt, actions: new Map(), next: new Map() }
+  const archetype: StageArchetype = stageOpts?.archetype ?? premise.scene.archetype ?? 'anomaly'
+  return { people, archetype, view: (person, sources) => viewAt(person, keyOf(sources)), viewAt, actions: new Map(), next: new Map() }
 }
 
 function collectParticipants(premise: StoryPremise, warnings?: string[]): Participant[] {
@@ -519,7 +617,8 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
   if (s.verifiedBy !== null) return []
   const known = world.actions.get(key)
   if (known) return known
-  const { people } = world
+  const { people, archetype } = world
+  const archProp = archetype !== 'anomaly' ? { archetype } : {}
   // each person's standing in this state, read once
   const standing = people.map((p) => {
     const before = latest(world, s, p.id)
@@ -561,6 +660,7 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
       actions.push({
         key: `${me.before ? 'relook' : 'look'}:${c}`,
         kind: me.before ? 'relook' : 'look',
+        ...archProp,
         actor: c,
         result,
         weight,
@@ -572,15 +672,23 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
 
     if (!me.tension) {
       // ask: someone without a gap of their own asks a person who visibly has one;
-      // the less they know the field, the more they ask
+      // weight adapts to the stage archetype
       for (const o of standing) {
         if (o.id === c || !o.tension || me.heard.includes(o.id)) continue
+        const askWeight = archetype === 'hazard'
+          ? o.sev * (1 - me.acc * 0.5)
+          : archetype === 'exchange'
+            ? o.sev * (1 - me.acc * 0.6)
+            : archetype === 'inquiry'
+              ? o.sev * (1.2 - 0.8 * me.acc)
+              : o.sev * (1 - me.acc)
         actions.push({
           key: `ask:${c}>${o.id}`,
           kind: 'ask',
+          ...archProp,
           actor: c,
           target: o.id,
-          weight: o.sev * (1 - me.acc),
+          weight: askWeight,
           factors: [
             { source: 'severity', character: o.id, value: o.sev },
             { source: 'accuracy', character: c, value: me.acc },
@@ -591,39 +699,55 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
     }
 
     const listeners = standing.filter((o) => o.id !== c && !o.heard.includes(c))
+    const tellMul = archetype === 'hazard' ? 1.25 : archetype === 'exchange' ? 0.9 : archetype === 'inquiry' ? 1.4 : 1
     for (const o of listeners) {
       // tell: the stronger the gap, the more it is voiced; the urge is shared among listeners
       const result: TellResult = !o.before ? 'heard' : o.before.fact.noticed ? 'shared' : 'disagreement'
       actions.push({
         key: `tell:${c}>${o.id}`,
         kind: 'tell',
+        ...archProp,
         actor: c,
         target: o.id,
         result,
-        weight: me.sev / listeners.length,
+        weight: (me.sev * tellMul) / listeners.length,
         factors: [
           { source: 'severity', character: c, value: me.sev },
           { source: 'listeners', character: c, value: listeners.length },
         ],
       })
     }
-    // verify: a strong gap held by someone who knows the field gets checked
+    const verifyWeight = archetype === 'hazard'
+      ? me.sev * (0.4 + 0.6 * me.acc)
+      : archetype === 'exchange'
+        ? me.sev * (0.3 + 0.7 * me.acc)
+        : archetype === 'inquiry'
+          ? me.sev * (0.5 + 0.5 * me.acc)
+          : me.sev * me.acc
+    // verify: resolve/mitigate/settle/corroborate
     actions.push({
       key: `verify:${c}`,
       kind: 'verify',
+      ...archProp,
       actor: c,
-      weight: me.sev * me.acc,
+      weight: verifyWeight,
       factors: [
         { source: 'severity', character: c, value: me.sev },
         { source: 'accuracy', character: c, value: me.acc },
       ],
     })
-    // let go: a weak gap held by someone unsure of the field fades
+    const letGoWeight = archetype === 'hazard'
+      ? (0.4 + 0.6 * me.sev) * (1 - 0.7 * me.acc)
+      : archetype === 'exchange'
+        ? (0.3 + 0.7 * (1 - me.acc)) * (0.5 + 0.5 * (1 - me.sev))
+        : (1 - me.sev) * (1 - me.acc)
+    // let go: detour/decline/fade
     actions.push({
       key: `letGo:${c}`,
       kind: 'letGo',
+      ...archProp,
       actor: c,
-      weight: (1 - me.sev) * (1 - me.acc),
+      weight: letGoWeight,
       factors: [
         { source: 'severity', character: c, value: me.sev },
         { source: 'accuracy', character: c, value: me.acc },
@@ -720,6 +844,19 @@ function applyEnvironmentToModel(
   }
 }
 
+function stageOutcomeFlags(archetype: StageArchetype, stageKey: string): string[] {
+  switch (archetype) {
+    case 'hazard':
+      return [`hazard_cleared_${stageKey}`, `hazard_detoured_${stageKey}`]
+    case 'exchange':
+      return [`deal_settled_${stageKey}`, `deal_declined_${stageKey}`]
+    case 'inquiry':
+      return [`inquiry_recorded_${stageKey}`]
+    default:
+      return []
+  }
+}
+
 function generateSingleStage(
   premise: StoryPremise,
   options: GenerateStoryOptions = {},
@@ -730,12 +867,14 @@ function generateSingleStage(
   const maxStates = options.maxStates ?? 200000
   const warnings: string[] = []
   const focus = premise.scene.focus
-  const patterns = { ...DEFAULT_PATTERNS, ...(premise.wording?.patterns ?? {}) }
   const prefix = stageOpts ? `${stageOpts.stageId}__` : ''
 
   const people = collectParticipants(premise, warnings)
   const focusName = premise.entities[focus].name
   const world = createWorld(premise, people, stageOpts)
+  const archetype = world.archetype
+  const stageFlagKey = stageOpts?.stageId ?? focus
+  const patterns = { ...DEFAULT_PATTERNS, ...ARCHETYPE_PATTERNS[archetype], ...(premise.wording?.patterns ?? {}) }
   const perceptions: PerceptionFact[] = []
   for (const p of people) {
     const own = world.view(p.id, [])
@@ -981,7 +1120,7 @@ function generateSingleStage(
       }]
     }
     if (a.kind === 'verify') {
-      return [{
+      const verifyEffects: Effect[] = [{
         type: 'createEvent',
         id: `${prefix}verify_${a.actor}`,
         name: `${name(a.actor)}が確かめた`,
@@ -992,13 +1131,27 @@ function generateSingleStage(
           actual_value: { defaultValue: fact.actual },
         },
       }]
+      if (archetype === 'hazard') {
+        verifyEffects.push({ type: 'setFlag', key: `hazard_cleared_${stageFlagKey}`, value: true })
+      } else if (archetype === 'exchange') {
+        verifyEffects.push({ type: 'setFlag', key: `deal_settled_${stageFlagKey}`, value: true })
+      } else if (archetype === 'inquiry') {
+        verifyEffects.push({ type: 'setFlag', key: `inquiry_recorded_${stageFlagKey}`, value: true })
+      }
+      return verifyEffects
     }
-    return [{
+    const letGoEffects: Effect[] = [{
       type: 'createEvent',
       id: `${prefix}letgo_${a.actor}${held.sources.length ? `_heard_${held.sources.join('_')}` : ''}`,
       name: `${name(a.actor)}がそのままにした`,
       properties: { observer: { defaultValue: a.actor }, source_entity: { defaultValue: focus } },
     }]
+    if (archetype === 'hazard') {
+      letGoEffects.push({ type: 'setFlag', key: `hazard_detoured_${stageFlagKey}`, value: true })
+    } else if (archetype === 'exchange') {
+      letGoEffects.push({ type: 'setFlag', key: `deal_declined_${stageFlagKey}`, value: true })
+    }
+    return letGoEffects
   }
 
   /** only the knowledge-derived gate: the gap the action rests on must really exist at runtime */
@@ -1084,10 +1237,15 @@ function generateSingleStage(
     characters[id] = derived.length > 0 ? { ...character, knowledgeProfiles: [...character.knowledgeProfiles, ...derived] } : character
   }
 
+  const initialFlags: FlagState = {}
+  for (const fk of stageOutcomeFlags(archetype, stageFlagKey)) {
+    initialFlags[fk] = false
+  }
+
   const model: Model = {
     modelType: 'adventure-playthrough',
     startNode: `${prefix}start`,
-    flags: {},
+    flags: initialFlags,
     resources: {},
     variables: premise.wording?.inquiry ? {
       表示形式: '聞き込み', 地域: premise.wording.inquiry.region, 依頼名: premise.title ?? focus, 依頼: premise.wording.inquiry.goal,
@@ -1178,7 +1336,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       entities: premise.entities,
       characters: premise.characters,
       beliefs: premise.beliefs,
-      scene: { present: stage.present, focus: stage.focus },
+      scene: { archetype: stage.archetype, present: stage.present, focus: stage.focus },
       intent: stage.intent ?? (i === stages.length - 1 ? premise.intent : undefined),
       wording: stageWording,
     }
@@ -1186,6 +1344,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       stageId: stage.id,
       place: stage.place,
       speakerOverride: stage.speaker,
+      archetype: stage.archetype,
     })
     stageResults.push(res)
     const ids = Object.keys(res.model.nodes)
@@ -1254,10 +1413,17 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
   if (firstStage.place) initialVars['場所'] = firstStage.place
   initialVars['現在段階'] = firstStage.id
 
+  const initialFlags: FlagState = {}
+  for (const stage of stages) {
+    for (const fk of stageOutcomeFlags(stage.archetype ?? 'anomaly', stage.id)) {
+      initialFlags[fk] = false
+    }
+  }
+
   const model: Model = {
     modelType: 'adventure-playthrough',
     startNode: `${firstStage.id}__start`,
-    flags: {},
+    flags: initialFlags,
     resources: {},
     variables: initialVars,
     entities: premise.entities,
@@ -1360,6 +1526,26 @@ const FORMULA: Record<StoryActionKind, string> = {
   letGo: '(1 − 違和感の強さ) × (1 − 知識の正確さ)',
 }
 
+const ARCHETYPE_FORMULA: Partial<Record<StageArchetype, Partial<Record<StoryActionKind, string>>>> = {
+  hazard: {
+    ask: '相手の危険度 × (1 − 知識の正確さ × 0.5)',
+    tell: '危険度 × 1.25 ÷ まだ話していない相手の数',
+    verify: '危険度 × (0.4 + 0.6 × 知識の正確さ)',
+    letGo: '(0.4 + 0.6 × 危険度) × (1 − 0.7 × 知識の正確さ)',
+  },
+  exchange: {
+    ask: '相手の違和感の強さ × (1 − 知識の正確さ × 0.6)',
+    tell: '違和感の強さ × 0.9 ÷ まだ話していない相手の数',
+    verify: '違和感の強さ × (0.3 + 0.7 × 知識の正確さ)',
+    letGo: '(0.3 + 0.7 × (1 − 知識の正確さ)) × (0.5 + 0.5 × (1 − 違和感の強さ))',
+  },
+  inquiry: {
+    ask: '相手の違和感の強さ × (1.2 − 0.8 × 知識の正確さ)',
+    tell: '違和感の強さ × 1.4 ÷ まだ話していない相手の数',
+    verify: '違和感の強さ × (0.5 + 0.5 × 知識の正確さ)',
+  },
+}
+
 const RELOOK_LABEL: Record<RelookResult, string> = {
   realized: '今度は違和感を覚える',
   dissolved: '違和感が消える',
@@ -1368,6 +1554,40 @@ const RELOOK_LABEL: Record<RelookResult, string> = {
 }
 
 function actionLabel(name: (id: string) => string, a: StoryAction): string {
+  const arch = a.archetype ?? 'anomaly'
+  if (arch === 'hazard') {
+    if (a.kind === 'look') return `${name(a.actor)}が状況を読む → ${a.result === 'noticed' ? '危険を察知' : '問題なしと見る'}`
+    if (a.kind === 'relook') return `${name(a.actor)}が進路を見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
+    if (a.kind === 'tell') {
+      const out = a.result === 'heard' ? 'まだ見ていない相手に伝わる' : a.result === 'shared' ? '警戒を共有する' : '危険認識が割れる'
+      return `${name(a.actor)}が${name(a.target!)}に警戒を伝える → ${out}`
+    }
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを聞く → 危険の根拠を聞く`
+    if (a.kind === 'verify') return `${name(a.actor)}が対策して突破する`
+    return `${name(a.actor)}が迂回を選ぶ`
+  }
+  if (arch === 'exchange') {
+    if (a.kind === 'look') return `${name(a.actor)}が条件を見極める → ${a.result === 'noticed' ? '条件差に気づく' : '折り合うと見る'}`
+    if (a.kind === 'relook') return `${name(a.actor)}が条件を見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
+    if (a.kind === 'tell') {
+      const out = a.result === 'heard' ? 'まだ見ていない相手に伝わる' : a.result === 'shared' ? '評価が一致する' : '評価が割れる'
+      return `${name(a.actor)}が${name(a.target!)}に評価を共有する → ${out}`
+    }
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを尋ねる → 相手の見立てを聞く`
+    if (a.kind === 'verify') return `${name(a.actor)}が条件を詰めて合意する`
+    return `${name(a.actor)}が取引を見送る`
+  }
+  if (arch === 'inquiry') {
+    if (a.kind === 'look') return `${name(a.actor)}が証言の手掛かりを見る → ${a.result === 'noticed' ? '食違いを察知' : '説明通りと見る'}`
+    if (a.kind === 'relook') return `${name(a.actor)}が証言を照らし合わせる → ${RELOOK_LABEL[a.result as RelookResult]}`
+    if (a.kind === 'tell') {
+      const out = a.result === 'heard' ? 'まだ聞いていない相手に伝わる' : a.result === 'shared' ? '矛盾点を共有する' : '見解が割れる'
+      return `${name(a.actor)}が${name(a.target!)}に食違いを伝える → ${out}`
+    }
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に詳しく尋ねる → 証言の根拠を聞く`
+    if (a.kind === 'verify') return `${name(a.actor)}が裏付けを記録する`
+    return `${name(a.actor)}が聞き込みを切り上げる`
+  }
   if (a.kind === 'look') return `${name(a.actor)}が見る → ${a.result === 'noticed' ? '違和感を覚える' : '気に留めない'}`
   if (a.kind === 'relook') return `${name(a.actor)}が見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
   if (a.kind === 'tell') {
@@ -1400,9 +1620,10 @@ export function explainAction(premise: StoryPremise, action: StoryAction): Actio
   const prop = (key: string) => premise.wording?.propertyNames?.[key] ?? key
   const heard = action.factors.some((f) => f.source === 'toldSeverity')
   const judgment = judgmentText(name, prop, action.perception)
+  const archFormula = action.archetype ? ARCHETYPE_FORMULA[action.archetype]?.[action.kind] : undefined
   return {
     label: actionLabel(name, action),
-    formula: heard ? '知識の正確さ ＋ 聞いた違和感の強さ' : FORMULA[action.kind],
+    formula: heard ? '知識の正確さ ＋ 聞いた違和感の強さ' : (archFormula ?? FORMULA[action.kind]),
     factors: action.factors.map((f) => FACTOR_TEXT[f.source](name(f.character), f.value)),
     ...(judgment ? { judgment } : {}),
   }
@@ -1462,4 +1683,107 @@ export function describeDerivation(premise: StoryPremise, derivation: StoryDeriv
     for (const w of derivation.warnings) lines.push(`- ${w}`)
   }
   return `${lines.join('\n')}\n`
+}
+
+function mergeWordingLayer(base: PremiseWording | undefined, overlay: PremiseWording | undefined): PremiseWording | undefined {
+  if (!base && !overlay) return undefined
+  const propertyNames = { ...(base?.propertyNames ?? {}), ...(overlay?.propertyNames ?? {}) }
+  const patterns = { ...(base?.patterns ?? {}), ...(overlay?.patterns ?? {}) }
+  const inquiry = overlay?.inquiry ?? base?.inquiry
+  return {
+    ...(inquiry ? { inquiry: structuredClone(inquiry) } : {}),
+    ...(Object.keys(propertyNames).length > 0 ? { propertyNames } : {}),
+    ...(Object.keys(patterns).length > 0 ? { patterns } : {}),
+  }
+}
+
+/**
+ * Extract the authorable expression layer (wording patterns, paraphrase lexicon,
+ * conversation templates, and entity descriptions) from an existing model and optional premise.
+ */
+export function extractExpressionLayer(model: Model, premise?: StoryPremise): StoryExpressionLayer {
+  const layer: StoryExpressionLayer = {}
+  if (premise?.wording) {
+    layer.wording = structuredClone(premise.wording)
+  }
+  if (premise?.stages?.some((s) => s.wording)) {
+    layer.stageWording = Object.fromEntries(
+      premise.stages.filter((s) => s.wording).map((s) => [s.id, structuredClone(s.wording!)]),
+    )
+  }
+  if (model.paraphraseLexicon && Object.keys(model.paraphraseLexicon).length > 0) {
+    layer.paraphraseLexicon = structuredClone(model.paraphraseLexicon)
+  } else if (premise?.paraphraseLexicon && Object.keys(premise.paraphraseLexicon).length > 0) {
+    layer.paraphraseLexicon = {}
+  }
+  if (model.conversationTemplates && model.conversationTemplates.length > 0) {
+    layer.conversationTemplates = structuredClone(model.conversationTemplates)
+  } else if (premise?.conversationTemplates && premise.conversationTemplates.length > 0) {
+    layer.conversationTemplates = []
+  }
+  const entityDescriptions: Record<string, EntityExpressionOverlay> = {}
+  for (const [id, ent] of Object.entries(model.entities ?? {})) {
+    if (id === 'world_env') continue
+    if (ent.description !== undefined && ent.description !== '') {
+      entityDescriptions[id] = { description: ent.description }
+    }
+  }
+  if (Object.keys(entityDescriptions).length > 0) {
+    layer.entityDescriptions = entityDescriptions
+  }
+  return layer
+}
+
+/**
+ * Overlay an extracted or authored expression layer onto a premise without mutating the input.
+ */
+export function applyExpressionLayerToPremise(premise: StoryPremise, expression: StoryExpressionLayer): StoryPremise {
+  const next = structuredClone(premise)
+  const mergedWording = mergeWordingLayer(next.wording, expression.wording)
+  if (mergedWording) next.wording = mergedWording
+
+  if (next.stages && expression.stageWording) {
+    next.stages = next.stages.map((stage) => {
+      const overlay = expression.stageWording![stage.id]
+      if (!overlay) return stage
+      const merged = mergeWordingLayer(stage.wording, overlay)
+      return merged ? { ...stage, wording: merged } : stage
+    })
+  }
+  if (expression.paraphraseLexicon) {
+    if (Object.keys(expression.paraphraseLexicon).length > 0) {
+      next.paraphraseLexicon = structuredClone(expression.paraphraseLexicon)
+    } else {
+      delete next.paraphraseLexicon
+    }
+  }
+  if (expression.conversationTemplates) {
+    if (expression.conversationTemplates.length > 0) {
+      next.conversationTemplates = structuredClone(expression.conversationTemplates)
+    } else {
+      delete next.conversationTemplates
+    }
+  }
+  if (expression.entityDescriptions) {
+    for (const [id, overlay] of Object.entries(expression.entityDescriptions)) {
+      if (next.entities[id] && overlay.description !== undefined) {
+        next.entities[id].description = overlay.description
+      }
+    }
+  }
+  return next
+}
+
+/**
+ * Regenerate the structural node graph from updated premises while keeping human-authored
+ * lexicon slots, conversation templates, wording patterns, and entity descriptions.
+ */
+export function regenerateWithExpression(
+  premise: StoryPremise,
+  existingModel: Model,
+  options: GenerateStoryOptions = {},
+): GeneratedStory {
+  const layer = extractExpressionLayer(existingModel, premise)
+  const merged = applyExpressionLayerToPremise(premise, layer)
+  return generateStory(merged, options)
 }

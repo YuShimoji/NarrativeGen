@@ -203,7 +203,7 @@ assistantが置いた次の決めを、2026-11-23にuserがチャットで「採
 
 ## 6. 既知の限界と 2026-11-30 の拡張
 
-- 2026-11-30 の拡張で、複数場面の連鎖（`stages` 配列と `continueOn: ["verified" | "faded" | "nothing"]`）、世界状態の平坦な環境定義（`environment` → `world_env` エンティティ＋初期フラグ/変数）、`paraphraseLexicon`（`{@slot}` / `{@slot@entityId}`）による状態一致＋反復回避選択、`[entity~]` 初回/再訪描写追跡、`conversationTemplates` の前提取り込みを TS 版・Unity C# SDK（`PremiseStoryGenerator`）の両方に実装し、`sandstone-expedition` で `ScreenFrame` の一致を確認した。
+- 2026-11-30 の拡張で、複数場面の連鎖（`stages` 配列と `continueOn: ["verified" | "faded" | "nothing"]`）、世界状態の平坦な環境定義（`environment` → `world_env` エンティティ＋初期フラグ/変数）、`paraphraseLexicon`（`{@slot}` / `{@slot@entityId}`）による状態一致＋反復回避選択、`[entity~]` 初回/再訪描写追跡、`conversationTemplates` の前提取り込み、骨格と表現の二層分離 A1（`StoryExpressionLayer` / `extractExpressionLayer` / `applyExpressionLayerToPremise` / `regenerateWithExpression`）、場面アーキタイプ選択 A2（`archetype: 'anomaly' | 'hazard' | 'exchange' | 'inquiry'`）を TS 版・Unity C# SDK（`PremiseStoryGenerator`）の両方に実装し、`sandstone-expedition` と `canyon-traverse-survey` で `ScreenFrame` の一致を確認した。
 - 既存の単一場前提（`stages` 省略時）の生成結果は従来とバイト単位で同一に保つ。
 - 1 つの場の中では、確かめた時点で次の段階へ進む（又聞き・嘘・聞き違い・時間経過は未導入）。
 - 見本（3人）で調べる状態は約4.4万、組む時間はNodeで0.7〜0.8秒。人物が4人以上になると状態が大きく増える（上限20万で打ち切り）。

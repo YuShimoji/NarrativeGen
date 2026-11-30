@@ -69,7 +69,11 @@
               <label>次の性質名<input name="next-property" type="text" placeholder="風化度" /></label>
               <label>次の実際の値<input name="next-actual" type="number" step="any" placeholder="12" /></label>
             </div>
-            <label>次の場へ進むきっかけ<select name="continue-on"><option value="verified">確かめた後（verified）</option><option value="faded">流れた後（faded）</option></select></label>
+            <div class="draft-thing-fields">
+              <label>第1段階の種類<select name="stage1-archetype"></select></label>
+              <label>第2段階の種類<select name="stage2-archetype"></select></label>
+              <label>次の場へ進むきっかけ<select name="continue-on"><option value="verified">確かめた後（verified）</option><option value="faded">流れた後（faded）</option></select></label>
+            </div>
           </details>
           <button type="button" id="draft-save-premise" class="btn draft-save-premise" hidden>前提を保存</button>
         </form>

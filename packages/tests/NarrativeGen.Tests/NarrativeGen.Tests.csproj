@@ -12,9 +12,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="ScreenFrames/*.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../models/generated/cheeseburger-weight*.json;../../../models/generated/brass-weight.json;../../../models/generated/sandstone-expedition.json;../../../models/examples/blue-selvedge.json;../../../models/examples/ebb-stair.json"
+    <None Include="../../../models/generated/cheeseburger-weight*.json;../../../models/generated/brass-weight.json;../../../models/generated/sandstone-expedition.json;../../../models/generated/canyon-traverse-survey.json;../../../models/examples/blue-selvedge.json;../../../models/examples/ebb-stair.json"
           Link="PlaybackModels/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../models/premises/cheeseburger-weight.json;../../../models/premises/brass-weight.json;../../../models/premises/sandstone-expedition.json"
+    <None Include="../../../models/premises/cheeseburger-weight.json;../../../models/premises/brass-weight.json;../../../models/premises/sandstone-expedition.json;../../../models/premises/canyon-traverse-survey.json"
           Link="Premises/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

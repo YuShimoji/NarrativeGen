@@ -381,8 +381,42 @@ export { traceText, traceCondition, traceChoices, traceChoiceOrigins, traceTempl
 export type { TextSegment, TextTrace, ConditionTrace, ChoiceTrace, TemplateTrace, PerceptionTrace, PerceptionOutcome, StateChange, SceneTrace, StepTrace, RouteEnding, StuckState, ModelCheck } from './trace.js'
 
 // Premise-driven story construction (SP-PREMISE-001 prototype)
-export { generateStory, describeDerivation, explainAction, endingLabel, beatLabel, DEFAULT_PATTERNS } from './premise-story.js'
-export type { StoryPremise, PremiseStage, PremiseBelief, PremiseWording, PatternId, StoryAction, StoryActionKind, StoryStep, StoryEnding, StoryDerivation, PerceptionFact, EndingShare, WeightFactor, GenerateStoryOptions, GeneratedStory, SceneDerivation, ActionExplanation, StoryBeat, StoryIntent } from './premise-story.js'
+export {
+  generateStory,
+  describeDerivation,
+  explainAction,
+  endingLabel,
+  beatLabel,
+  extractExpressionLayer,
+  applyExpressionLayerToPremise,
+  regenerateWithExpression,
+  DEFAULT_PATTERNS,
+  ARCHETYPE_PATTERNS,
+} from './premise-story.js'
+export type {
+  StoryPremise,
+  PremiseStage,
+  PremiseBelief,
+  PremiseWording,
+  PatternId,
+  StageArchetype,
+  EntityExpressionOverlay,
+  StoryExpressionLayer,
+  StoryAction,
+  StoryActionKind,
+  StoryStep,
+  StoryEnding,
+  StoryDerivation,
+  PerceptionFact,
+  EndingShare,
+  WeightFactor,
+  GenerateStoryOptions,
+  GeneratedStory,
+  SceneDerivation,
+  ActionExplanation,
+  StoryBeat,
+  StoryIntent,
+} from './premise-story.js'
 
 export { buildScreenFrame, playScreenFrames, screenChoiceText, resolveScreenChoiceText, screenLayout, screenParagraphs, splitSpeaker, SCREEN_FRAME_FORMAT, SCREEN_FRAME_VERSION } from './screen-frame.js'
 export type { ScreenFrame, ScreenFrameOptions, ScreenLayout, ScreenSpan, ScreenChoice, ScreenChoiceGroup, ScreenNote, ScreenHeader, ChoiceRole } from './screen-frame.js'

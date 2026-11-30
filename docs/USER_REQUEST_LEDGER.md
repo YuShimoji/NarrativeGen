@@ -4,7 +4,7 @@
 
 ## 現在有効な要求
 
-- 2026-11-30: 「NarrativeGen＋WritingPage＋VastCoreへの組み込みテスト確認まで一貫して扱えるようにしたい」「あらかじめ組み込まれた固定化したストーリーではなく、動的にストーリーを生成したい」「WritingPageのWiki連携＋章との連携はできると良いです。ただしまだ構想段階です」 -- 推奨案一括適用（`runtime_state_driven`, `multi_scene_world_chain` + `syntax_paraphrase_separation`, `studio_primary_wp_optional`, `isolated_adapter_e2e`）。`wp-ng-0.3` として Story Wiki + 章連携を [SP-WP-001](specs/writingpage-io-contract.md) に構想段階として記録。
+- 2026-11-30: 「NarrativeGen＋WritingPage＋VastCoreへの組み込みテスト確認まで一貫して扱えるようにしたい」「あらかじめ組み込まれた固定化したストーリーではなく、動的にストーリーを生成したい」「WritingPageのWiki連携＋章との連携はできると良いです。ただしまだ構想段階です」「今後の開発についてGrill-meで進めたいです。より推奨が自動適用できるならそれでも良いです」 -- 第1回（`runtime_state_driven` 等）に続き第2回推奨4項目（A1二層分離 `StoryExpressionLayer`・A2場面アーキタイプ `anomaly`/`hazard`/`exchange`/`inquiry`・A3 VastCore `ScreenFrameBuilder` 直結・A4 VastCore接続後に `wp-ng-0.3`）を確定・適用。`wp-ng-0.3` は [SP-WP-001](specs/writingpage-io-contract.md) に保持。
 
 - 2026-11-25: 「このプロジェクトを利用して、Morrowind風の聞いて回るクエストの一つを作成してください。ウィンドウなどUIもそれらしくできればなお良いです。」 — Studioの見本[七人目の渡し賃](../models/examples/ash-ferry.json)。
 

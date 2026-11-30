@@ -62,6 +62,32 @@ namespace NarrativeGen
         public string? Ending { get; set; }
     }
 
+    /// <summary>Entity wording overrides extracted or overlaid as an expression layer.</summary>
+    public sealed class EntityExpressionOverlay
+    {
+        [JsonProperty("description")]
+        public string? Description { get; set; }
+    }
+
+    /// <summary>Author-editable expression layer separated from premise skeleton structure (A1).</summary>
+    public sealed class StoryExpressionLayer
+    {
+        [JsonProperty("wording")]
+        public PremiseWording? Wording { get; set; }
+
+        [JsonProperty("stageWording")]
+        public Dictionary<string, PremiseWording>? StageWording { get; set; }
+
+        [JsonProperty("paraphraseLexicon")]
+        public Dictionary<string, List<ParaphraseVariant>>? ParaphraseLexicon { get; set; }
+
+        [JsonProperty("conversationTemplates")]
+        public List<ConversationTemplate>? ConversationTemplates { get; set; }
+
+        [JsonProperty("entityDescriptions")]
+        public Dictionary<string, EntityExpressionOverlay>? EntityDescriptions { get; set; }
+    }
+
     /// <summary>Initial single-scene focus and participants.</summary>
     public sealed class PremiseScene
     {
@@ -70,6 +96,9 @@ namespace NarrativeGen
 
         [JsonProperty("speaker")]
         public string? Speaker { get; set; }
+
+        [JsonProperty("archetype")]
+        public string? Archetype { get; set; }
 
         [JsonProperty("present")]
         public List<string> Present { get; set; } = new();
@@ -89,6 +118,9 @@ namespace NarrativeGen
 
         [JsonProperty("speaker")]
         public string? Speaker { get; set; }
+
+        [JsonProperty("archetype")]
+        public string? Archetype { get; set; }
 
         [JsonProperty("present")]
         public List<string> Present { get; set; } = new();
@@ -192,6 +224,8 @@ namespace NarrativeGen
     {
         public string Key { get; set; } = string.Empty;
         public string Kind { get; set; } = string.Empty;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? Archetype { get; set; }
         public string Actor { get; set; } = string.Empty;
         public string? Target { get; set; }
         public string? Result { get; set; }
@@ -282,6 +316,188 @@ namespace NarrativeGen
             ["choiceLetGo"] = "{actor}がそのままにする",
         };
 
+        private static readonly Dictionary<string, Dictionary<string, string>> ArchetypePatterns = new(StringComparer.Ordinal)
+        {
+            ["hazard"] = new(StringComparer.Ordinal)
+            {
+                ["start"] = "前方には[{focus}]という障害がある。{present}が状況を見ている。",
+                ["lookNoticed"] = "{actor}は[{focus}]の危険を読む。{property}は[{noticeEvent}.expected_value]のはずだったが実際は[{noticeEvent}.actual_value]。警戒が必要になる。",
+                ["lookMissed"] = "{actor}は[{focus}]を見るが、{property}は{expected}の見込みと大差なく([{focus}.{propertyKey}])、通り抜けられそうだと見る。",
+                ["tellHeard"] = "{actor}は{target}に、[{focus}]の{property}が危険域にあると伝える。{target}はまだ見ていない。",
+                ["tellShared"] = "{actor}は{target}に[{focus}]の危険を伝え、{target}も同じ懸念を抱いていたと分かる。",
+                ["tellDisagreement"] = "{actor}は{target}に危険を伝えるが、{target}は安全範囲だと見ており判断が割れる。",
+                ["ask"] = "{actor}は{target}に[{focus}]をどう抜けるか見立てを聞く。{target}は{property}の異常を挙げる。",
+                ["relookRealized"] = "{actor}は{heardFrom}の警戒を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で危険だと分かる。",
+                ["relookDissolved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。実際の[{focus}.{propertyKey}]は許容範囲に収まり警戒が解ける。",
+                ["relookConfirmed"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。やはり実際は[{noticeEvent}.actual_value]で危険が残る。",
+                ["relookUnmoved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直すが、[{focus}.{propertyKey}]は許容範囲に見える。",
+                ["verify"] = "{actor}は[{focus}]の{property}([{focus}.{propertyKey}])に合わせて対策を講じ、安全な通過路を開く。",
+                ["letGo"] = "{actor}は[{focus}]への強行を避け、安全な迂回路を選ぶ。",
+                ["endVerified"] = "危険に対策を講じて突破した。",
+                ["endFaded"] = "強行を避けて迂回を選んだ。",
+                ["endNothing"] = "障害は予期通りで、そのまま通過できた。",
+                ["choiceLook"] = "{actor}が状況を読む",
+                ["choiceTell"] = "{actor}が{target}に警戒を伝える",
+                ["choiceAsk"] = "{actor}が{target}に見立てを聞く",
+                ["choiceRelook"] = "{actor}が進路を見直す",
+                ["choiceVerify"] = "{actor}が対策して突破する",
+                ["choiceLetGo"] = "{actor}が迂回を選ぶ",
+            },
+            ["exchange"] = new(StringComparer.Ordinal)
+            {
+                ["start"] = "[{focus}]を前に、{present}が条件の交渉を始める。",
+                ["lookNoticed"] = "{actor}は[{focus}]の提示値を見る。{property}は[{noticeEvent}.expected_value]と見込んでいたが実際は[{noticeEvent}.actual_value]。折り合いが必要になる。",
+                ["lookMissed"] = "{actor}は[{focus}]を見る。{property}は{expected}の見込みに沿う([{focus}.{propertyKey}])ため差し支えないと見る。",
+                ["tellHeard"] = "{actor}は{target}に、[{focus}]の{property}が相場や条件と違うと伝える。{target}はまだ検めていない。",
+                ["tellShared"] = "{actor}は{target}に評価の食い違いを話し、{target}も同じ点を見ていたと確かめる。",
+                ["tellDisagreement"] = "{actor}は{target}に条件の違和感を話すが、{target}は妥当だと見て折り合わない。",
+                ["ask"] = "{actor}は{target}に、[{focus}]のどの条件が釣り合わないのか尋ねる。{target}は{property}を挙げる。",
+                ["relookRealized"] = "{actor}は{heardFrom}の指摘を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で再交渉が必要だと気付く。",
+                ["relookDissolved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。[{focus}.{propertyKey}]は折り合える範囲に収まる。",
+                ["relookConfirmed"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直す。やはり実際は[{noticeEvent}.actual_value]で再調整が要る。",
+                ["relookUnmoved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を見直すが、[{focus}.{propertyKey}]は予定通りと見る。",
+                ["verify"] = "{actor}は[{focus}]の{property}([{focus}.{propertyKey}])を踏まえて条件を詰め、取り決めに合意する。",
+                ["letGo"] = "{actor}はこの条件では折り合えないと判断し、取引を見送る。",
+                ["endVerified"] = "条件の摺り合わせが成立した。",
+                ["endFaded"] = "今回は取り決めを見送って離れた。",
+                ["endNothing"] = "条件の食い違いはなく、交渉は発生しなかった。",
+                ["choiceLook"] = "{actor}が条件を見極める",
+                ["choiceTell"] = "{actor}が{target}に評価を共有する",
+                ["choiceAsk"] = "{actor}が{target}に見立てを尋ねる",
+                ["choiceRelook"] = "{actor}が条件を見直す",
+                ["choiceVerify"] = "{actor}が条件を詰めて合意する",
+                ["choiceLetGo"] = "{actor}が取引を見送る",
+            },
+            ["inquiry"] = new(StringComparer.Ordinal)
+            {
+                ["start"] = "[{focus}]をめぐり、{present}が聞き込みと照合を行う。",
+                ["lookNoticed"] = "{actor}は[{focus}]の証言と現場を比べる。{property}は[{noticeEvent}.expected_value]のはずが実際は[{noticeEvent}.actual_value]。矛盾が見つかる。",
+                ["lookMissed"] = "{actor}は[{focus}]を見る。{property}は{expected}という説明通りに([{focus}.{propertyKey}])見える。",
+                ["tellHeard"] = "{actor}は{target}に、[{focus}]の{property}で話が合わない点を伝える。{target}はまだ聞いていない。",
+                ["tellShared"] = "{actor}は{target}に矛盾を伝え、{target}も別の証言から同じ違和感を掴んでいたと分かる。",
+                ["tellDisagreement"] = "{actor}は{target}に矛盾を話すが、{target}は裏が取れていると見て意見が割れる。",
+                ["ask"] = "{actor}は{target}に、[{focus}]の証言のどこに食違いがあるか詳しく尋ねる。{target}は{property}を指摘する。",
+                ["relookRealized"] = "{actor}は{heardFrom}の証言を踏まえて[{focus}]を見直す。実際は[{noticeEvent}.actual_value]で食違いがはっきりする。",
+                ["relookDissolved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直す。[{focus}.{propertyKey}]は説明と一致し疑問が晴れる。",
+                ["relookConfirmed"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直す。やはり[{noticeEvent}.actual_value]の食違いが残る。",
+                ["relookUnmoved"] = "{actor}は{heardFrom}の話を踏まえて[{focus}]を照合し直すが、[{focus}.{propertyKey}]に不審な点を見いだせない。",
+                ["verify"] = "{actor}は[{focus}]の{property}([{focus}.{propertyKey}])の裏付けを取り、見込みの{expected}との差を記録する。",
+                ["letGo"] = "{actor}はこれ以上の追及を控え、聞き込みを切り上げる。",
+                ["endVerified"] = "裏付けが取れ、記録として残った。",
+                ["endFaded"] = "裏付けを取れないまま聞き込みを終えた。",
+                ["endNothing"] = "証言に食違いはなく、それ以上の調査は不要だった。",
+                ["choiceLook"] = "{actor}が証言の手掛かりを見る",
+                ["choiceTell"] = "{actor}が{target}に食違いを伝える",
+                ["choiceAsk"] = "{actor}が{target}に詳しく尋ねる",
+                ["choiceRelook"] = "{actor}が証言を照らし合わせる",
+                ["choiceVerify"] = "{actor}が裏付けを記録する",
+                ["choiceLetGo"] = "{actor}が聞き込みを切り上げる",
+            },
+        };
+
+        private static string[] StageOutcomeFlags(string archetype, string stageKey) => archetype switch
+        {
+            "hazard" => new[] { $"hazard_cleared_{stageKey}", $"hazard_detoured_{stageKey}" },
+            "exchange" => new[] { $"deal_settled_{stageKey}", $"deal_declined_{stageKey}" },
+            "inquiry" => new[] { $"inquiry_recorded_{stageKey}" },
+            _ => Array.Empty<string>(),
+        };
+
+        private static T DeepClone<T>(T value)
+        {
+            var settings = JsonSettings.Create();
+            return JsonConvert.DeserializeObject<T>(JsonConvert.SerializeObject(value, settings), settings)!;
+        }
+
+        /// <summary>Extracts authored expression layer (wording, lexicon, templates, entity descriptions) from a model.</summary>
+        public static StoryExpressionLayer ExtractExpressionLayer(NarrativeModel model, StoryPremise? premise = null)
+        {
+            if (model == null) throw new ArgumentNullException(nameof(model));
+            var layer = new StoryExpressionLayer();
+            if (premise?.Wording != null) layer.Wording = DeepClone(premise.Wording);
+            if (premise?.Stages != null)
+            {
+                var sw = new Dictionary<string, PremiseWording>(StringComparer.Ordinal);
+                foreach (var st in premise.Stages)
+                {
+                    if (st.Wording != null) sw[st.Id] = DeepClone(st.Wording);
+                }
+                if (sw.Count > 0) layer.StageWording = sw;
+            }
+            if (model.ParaphraseLexicon != null && model.ParaphraseLexicon.Count > 0)
+                layer.ParaphraseLexicon = DeepClone(model.ParaphraseLexicon);
+            else if (premise?.ParaphraseLexicon != null && premise.ParaphraseLexicon.Count > 0)
+                layer.ParaphraseLexicon = new Dictionary<string, List<ParaphraseVariant>>();
+
+            if (model.ConversationTemplates != null && model.ConversationTemplates.Count > 0)
+                layer.ConversationTemplates = DeepClone(model.ConversationTemplates);
+            else if (premise?.ConversationTemplates != null && premise.ConversationTemplates.Count > 0)
+                layer.ConversationTemplates = new List<ConversationTemplate>();
+
+            if (model.Entities != null)
+            {
+                var descs = new Dictionary<string, EntityExpressionOverlay>(StringComparer.Ordinal);
+                foreach (var kv in model.Entities)
+                {
+                    if (kv.Key == "world_env" || kv.Value == null) continue;
+                    if (!string.IsNullOrEmpty(kv.Value.Description))
+                        descs[kv.Key] = new EntityExpressionOverlay { Description = kv.Value.Description };
+                }
+                if (descs.Count > 0) layer.EntityDescriptions = descs;
+            }
+            return layer;
+        }
+
+        /// <summary>Overlays an expression layer onto a cloned premise without mutating the source premise.</summary>
+        public static StoryPremise ApplyExpressionLayerToPremise(StoryPremise premise, StoryExpressionLayer expression)
+        {
+            if (premise == null) throw new ArgumentNullException(nameof(premise));
+            if (expression == null) throw new ArgumentNullException(nameof(expression));
+            var json = JsonConvert.SerializeObject(premise, JsonSettings.Create());
+            var next = FromJson(json);
+            if (expression.Wording != null) next.Wording = MergeWording(next.Wording, expression.Wording);
+            if (next.Stages != null && expression.StageWording != null)
+            {
+                foreach (var stage in next.Stages)
+                {
+                    if (expression.StageWording.TryGetValue(stage.Id, out var overlay))
+                        stage.Wording = MergeWording(stage.Wording, overlay);
+                }
+            }
+            if (expression.ParaphraseLexicon != null)
+            {
+                next.ParaphraseLexicon = expression.ParaphraseLexicon.Count > 0
+                    ? DeepClone(expression.ParaphraseLexicon)
+                    : null;
+            }
+            if (expression.ConversationTemplates != null)
+            {
+                next.ConversationTemplates = expression.ConversationTemplates.Count > 0
+                    ? DeepClone(expression.ConversationTemplates)
+                    : null;
+            }
+            if (expression.EntityDescriptions != null)
+            {
+                foreach (var kv in expression.EntityDescriptions)
+                {
+                    if (next.Entities.TryGetValue(kv.Key, out var ent) && kv.Value.Description != null)
+                        ent.Description = kv.Value.Description;
+                }
+            }
+            return next;
+        }
+
+        /// <summary>Regenerates the skeleton graph from updated premises while keeping human-authored expression data.</summary>
+        public static GeneratedStory RegenerateWithExpression(
+            StoryPremise premise,
+            NarrativeModel existingModel,
+            GenerateStoryOptions? options = null)
+        {
+            var layer = ExtractExpressionLayer(existingModel, premise);
+            var merged = ApplyExpressionLayerToPremise(premise, layer);
+            return GenerateStory(merged, options);
+        }
+
         private static readonly Regex s_Fill = new(@"\{(\w+)\}", RegexOptions.Compiled);
 
         /// <summary>Deserializes a <see cref="StoryPremise"/> JSON string.</summary>
@@ -364,11 +580,11 @@ namespace NarrativeGen
                     Entities = premise.Entities,
                     Characters = premise.Characters,
                     Beliefs = premise.Beliefs,
-                    Scene = new PremiseScene { Present = stage.Present, Focus = stage.Focus },
+                    Scene = new PremiseScene { Archetype = stage.Archetype, Present = stage.Present, Focus = stage.Focus },
                     Intent = stage.Intent ?? (i == stages.Count - 1 ? premise.Intent : null),
                     Wording = mergedWording,
                 };
-                var res = GenerateSingleStage(stagePremise, options, new StagePrefixOptions(stage.Id, stage.Place, stage.Speaker));
+                var res = GenerateSingleStage(stagePremise, options, new StagePrefixOptions(stage.Id, stage.Place, stage.Speaker, stage.Archetype));
                 stageResults.Add(res);
                 stageNodeIds.Add(res.Model.Nodes.Keys.ToList());
                 foreach (var kv in res.Model.Nodes) nodes[kv.Key] = kv.Value;
@@ -465,11 +681,18 @@ namespace NarrativeGen
             }
             initialVars["現在段階"] = firstStage.Id;
 
+            var initialFlags = new Dictionary<string, bool>();
+            foreach (var stage in stages)
+            {
+                foreach (var fk in StageOutcomeFlags(stage.Archetype ?? "anomaly", stage.Id))
+                    initialFlags[fk] = false;
+            }
+
             var model = new NarrativeModel
             {
                 ModelType = "adventure-playthrough",
                 StartNode = $"{firstStage.Id}__start",
-                InitialFlags = new Dictionary<string, bool>(),
+                InitialFlags = initialFlags,
                 InitialResources = new Dictionary<string, double>(),
                 InitialVariables = initialVars,
                 Entities = new Dictionary<string, Entity>(premise.Entities),
@@ -559,8 +782,8 @@ namespace NarrativeGen
             return new PremiseWording
             {
                 Inquiry = child?.Inquiry ?? parent?.Inquiry,
-                PropertyNames = propNames,
-                Patterns = patterns,
+                PropertyNames = propNames.Count > 0 ? propNames : null,
+                Patterns = patterns.Count > 0 ? patterns : null,
             };
         }
 
@@ -612,11 +835,13 @@ namespace NarrativeGen
             public string StageId { get; }
             public string? Place { get; }
             public string? SpeakerOverride { get; }
-            public StagePrefixOptions(string stageId, string? place, string? speakerOverride)
+            public string? Archetype { get; }
+            public StagePrefixOptions(string stageId, string? place, string? speakerOverride, string? archetype = null)
             {
                 StageId = stageId;
                 Place = place;
                 SpeakerOverride = speakerOverride;
+                Archetype = archetype;
             }
         }
 
@@ -673,8 +898,16 @@ namespace NarrativeGen
             var focus = premise.Scene.Focus;
             var prefix = stageOpts != null ? $"{stageOpts.StageId}__" : string.Empty;
             var domainSeg = stageOpts != null ? $"+{stageOpts.StageId}" : string.Empty;
+            var archetype = !string.IsNullOrEmpty(stageOpts?.Archetype)
+                ? stageOpts!.Archetype!
+                : (!string.IsNullOrEmpty(premise.Scene.Archetype) ? premise.Scene.Archetype! : "anomaly");
+            var stageFlagKey = stageOpts?.StageId ?? focus;
 
             var patterns = new Dictionary<string, string>(DefaultPatterns, StringComparer.Ordinal);
+            if (ArchetypePatterns.TryGetValue(archetype, out var archPatterns))
+            {
+                foreach (var kv in archPatterns) patterns[kv.Key] = kv.Value;
+            }
             if (premise.Wording?.Patterns != null)
             {
                 foreach (var kv in premise.Wording.Patterns) patterns[kv.Key] = kv.Value;
@@ -870,6 +1103,7 @@ namespace NarrativeGen
                 }).ToList();
                 var of = standing.ToDictionary(x => x.Id);
                 var actions = new List<StoryAction>();
+                var archForAction = archetype != "anomaly" ? archetype : null;
 
                 foreach (var me in standing)
                 {
@@ -892,6 +1126,7 @@ namespace NarrativeGen
                         {
                             Key = $"{(me.Before != null ? "relook" : "look")}:{c}",
                             Kind = me.Before != null ? "relook" : "look",
+                            Archetype = archForAction,
                             Actor = c,
                             Result = resStr,
                             Weight = weight,
@@ -905,19 +1140,34 @@ namespace NarrativeGen
                         foreach (var o in standing)
                         {
                             if (o.Id == c || !o.Tension || me.Heard.Contains(o.Id)) continue;
+                            var askWeight = archetype switch
+                            {
+                                "hazard" => o.Sev * (1 - me.Acc * 0.5),
+                                "exchange" => o.Sev * (1 - me.Acc * 0.6),
+                                "inquiry" => o.Sev * (1.2 - 0.8 * me.Acc),
+                                _ => o.Sev * (1 - me.Acc),
+                            };
                             actions.Add(new StoryAction
                             {
                                 Key = $"ask:{c}>{o.Id}",
                                 Kind = "ask",
+                                Archetype = archForAction,
                                 Actor = c,
                                 Target = o.Id,
-                                Weight = o.Sev * (1 - me.Acc),
+                                Weight = askWeight,
                             });
                         }
                         continue;
                     }
 
                     var listeners = standing.Where(o => o.Id != c && !o.Heard.Contains(c)).ToList();
+                    var tellMul = archetype switch
+                    {
+                        "hazard" => 1.25,
+                        "exchange" => 0.9,
+                        "inquiry" => 1.4,
+                        _ => 1.0,
+                    };
                     foreach (var o in listeners)
                     {
                         var resStr = o.Before == null ? "heard" : (o.Before.Fact.Noticed ? "shared" : "disagreement");
@@ -925,25 +1175,41 @@ namespace NarrativeGen
                         {
                             Key = $"tell:{c}>{o.Id}",
                             Kind = "tell",
+                            Archetype = archForAction,
                             Actor = c,
                             Target = o.Id,
                             Result = resStr,
-                            Weight = me.Sev / listeners.Count,
+                            Weight = (me.Sev * tellMul) / listeners.Count,
                         });
                     }
+                    var verifyWeight = archetype switch
+                    {
+                        "hazard" => me.Sev * (0.4 + 0.6 * me.Acc),
+                        "exchange" => me.Sev * (0.3 + 0.7 * me.Acc),
+                        "inquiry" => me.Sev * (0.5 + 0.5 * me.Acc),
+                        _ => me.Sev * me.Acc,
+                    };
                     actions.Add(new StoryAction
                     {
                         Key = $"verify:{c}",
                         Kind = "verify",
+                        Archetype = archForAction,
                         Actor = c,
-                        Weight = me.Sev * me.Acc,
+                        Weight = verifyWeight,
                     });
+                    var letGoWeight = archetype switch
+                    {
+                        "hazard" => (0.4 + 0.6 * me.Sev) * (1 - 0.7 * me.Acc),
+                        "exchange" => (0.3 + 0.7 * (1 - me.Acc)) * (0.5 + 0.5 * (1 - me.Sev)),
+                        _ => (1 - me.Sev) * (1 - me.Acc),
+                    };
                     actions.Add(new StoryAction
                     {
                         Key = $"letGo:{c}",
                         Kind = "letGo",
+                        Archetype = archForAction,
                         Actor = c,
-                        Weight = (1 - me.Sev) * (1 - me.Acc),
+                        Weight = letGoWeight,
                     });
                 }
 
@@ -1294,7 +1560,7 @@ namespace NarrativeGen
                 }
                 if (a.Kind == "verify")
                 {
-                    return new List<Effect>
+                    var verifyEffects = new List<Effect>
                     {
                         new CreateEventEffect
                         {
@@ -1310,9 +1576,16 @@ namespace NarrativeGen
                             }
                         }
                     };
+                    if (archetype == "hazard")
+                        verifyEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"hazard_cleared_{stageFlagKey}", Value = true });
+                    else if (archetype == "exchange")
+                        verifyEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"deal_settled_{stageFlagKey}", Value = true });
+                    else if (archetype == "inquiry")
+                        verifyEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"inquiry_recorded_{stageFlagKey}", Value = true });
+                    return verifyEffects;
                 }
                 var letGoJoined = held.Sources.Count > 0 ? $"_heard_{string.Join("_", held.Sources)}" : string.Empty;
-                return new List<Effect>
+                var letGoEffects = new List<Effect>
                 {
                     new CreateEventEffect
                     {
@@ -1326,6 +1599,11 @@ namespace NarrativeGen
                         }
                     }
                 };
+                if (archetype == "hazard")
+                    letGoEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"hazard_detoured_{stageFlagKey}", Value = true });
+                else if (archetype == "exchange")
+                    letGoEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"deal_declined_{stageFlagKey}", Value = true });
+                return letGoEffects;
             }
 
             List<Condition>? ConditionsOf(StoryAction a, SimState from)
@@ -1446,11 +1724,15 @@ namespace NarrativeGen
                 initialVars["依頼"] = premise.Wording.Inquiry.Goal;
             }
 
+            var singleFlags = new Dictionary<string, bool>();
+            foreach (var fk in StageOutcomeFlags(archetype, stageFlagKey))
+                singleFlags[fk] = false;
+
             var model = new NarrativeModel
             {
                 ModelType = "adventure-playthrough",
                 StartNode = $"{prefix}start",
-                InitialFlags = new Dictionary<string, bool>(),
+                InitialFlags = singleFlags,
                 InitialResources = new Dictionary<string, double>(),
                 InitialVariables = initialVars,
                 Entities = new Dictionary<string, Entity>(premise.Entities),

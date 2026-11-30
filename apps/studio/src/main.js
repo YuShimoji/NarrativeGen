@@ -1174,21 +1174,54 @@ const saveArea = document.getElementById('save-area')
 
 function updateSaveArea() {
   const n = state.dirty.size
+  const premiseButtons = state.story?.premise
+    ? `<button type="button" id="rebuild-skeleton" class="btn" title="言い換え辞書・会話テンプレート・物の説明を保ったまま、前提から骨格を組み直します。">骨格を再生成（表現を保持）</button>
+       <button type="button" id="export-premise" class="btn" title="現在の言い換え辞書・会話テンプレートを含む前提JSONを書き出します。">前提を書き出す</button>`
+    : ''
   if (isGenerated()) {
     // a generated story stays rebuildable from its premise; edits are kept by copying it (SP-PREMISE-001 4.2)
     saveArea.innerHTML = `${state.notice ? `<span class="notice">${state.notice}</span>` : ''}${n ? `<span class="dirty">未保存の変更 ${n} か所</span>` : ''}
+      ${premiseButtons}
       <button type="button" id="grow" class="btn ${n ? 'btn-primary' : ''}" title="models/examples/ へ写しを作り、以後はその写しを編集します。生成した物語は前提から組み直せるまま残ります。">写して育てる</button>`
     return
   }
   const trial = state.source?.kind === 'trial'
   if (!n && !trial) {
-    saveArea.innerHTML = state.notice ? `<span class="notice">${state.notice}</span>` : ''
+    saveArea.innerHTML = `${state.notice ? `<span class="notice">${state.notice}</span>` : ''}${premiseButtons}`
     return
   }
   const label = trial ? '物語を保存' : state.source?.kind === 'sample' ? '保存' : 'JSONを書き出す'
   const notice = !n && state.notice ? `<span class="notice">${state.notice}</span>` : ''
   const dirty = n ? `<span class="dirty">未保存の変更 ${n} か所</span>` : ''
-  saveArea.innerHTML = `${notice}${dirty}<button type="button" id="save" class="btn btn-primary">${label}</button>`
+  saveArea.innerHTML = `${notice}${dirty}${premiseButtons}<button type="button" id="save" class="btn btn-primary">${label}</button>`
+}
+
+function rebuildSkeleton() {
+  if (!state.story?.premise || !state.model) return
+  const path = state.steps.slice(1).map((s) => s.choiceId)
+  const rebuilt = edit.rebuildSkeletonFromPremise(state.story.premise, state.model, {
+    stripLabels: state.source?.kind === 'trial',
+  })
+  const baseline = canon(rebuilt.model)
+  state.story = { premise: rebuilt.premise, derivation: rebuilt.derivation, baseline, fresh: true }
+  state.model = rebuilt.model
+  state.names = createNames(rebuilt.model)
+  state.check = null
+  state.dirty = new Set(['premise_rebuild'])
+  state.steps = [traceStart(rebuilt.model)]
+  state.cursor = 0
+  replayQuiet(path)
+  state.notice = '表現（言い換え辞書・会話テンプレート・説明）を保ったまま骨格を再生成しました。'
+  updateSaveArea()
+  render()
+}
+
+function exportMergedPremise() {
+  if (!state.story?.premise || !state.model) return
+  const rebuilt = edit.rebuildSkeletonFromPremise(state.story.premise, state.model)
+  const filename = downloadJson(`${state.name}.premise`, rebuilt.premise)
+  state.notice = `${esc(filename)} を書き出しました。`
+  updateSaveArea()
 }
 
 function checkSummary() {
@@ -1491,6 +1524,8 @@ picker.addEventListener('change', () => {
 saveArea.addEventListener('click', (event) => {
   if (event.target.closest('#save')) save()
   if (event.target.closest('#grow')) grow()
+  if (event.target.closest('#rebuild-skeleton')) rebuildSkeleton()
+  if (event.target.closest('#export-premise')) exportMergedPremise()
 })
 window.addEventListener('beforeunload', (event) => {
   if (state.dirty.size && !state.saving) event.preventDefault()

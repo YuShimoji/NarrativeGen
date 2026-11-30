@@ -66,7 +66,7 @@ Studio編集の確認手順:
 | 前提から一本を作る | 前提と意図を入力し、同じ試算の物語を再生・編集・保存する | [Studio](http://127.0.0.1:5185/) の物語の一覧 →「前提入力を開く」→「自分の前提を作る」 | 制作経路あり / 作者受入前 | 「この物語を開く」→結末→本文編集→「物語を保存」→一覧から「物語のファイルを開く」。前提は「前提を保存／開く」で再試算 |
 | 前提生成の拡張 | 複数の物と場、時間の経過、又聞き・嘘・聞き違い | userがどれを先にするか | proposed / shared | userが選んだものから着手 |
 | Studio編集の受入 | 旧Web Testerを開かずに物語を直せるかを確かめる | userが実際の物語で試す | pending / user | 上の手順 |
-| 編集の残り | 経過数の条件の編集、性質名の改名（言い換え辞書・会話テンプレート編集と多段前提入力は 2026-11-30 に追加済み） | 受入で観測した摩擦から順を決める | partial / assistant | 受入結果を見て作業単位を切る |
+| 編集の残り | 経過数の条件の編集、性質名の改名（2026-11-30 に言い換え辞書・会話テンプレート編集・多段前提入力・骨格と表現の二層分離・アーキタイプ4種を追加済み） | 受入で観測した摩擦から順を決める | partial / assistant | 受入結果を見て作業単位を切る |
 | 旧Web Tester退役 | 二つの画面の維持をやめる | 移す機能の棚卸しと退役条件 | proposed / shared | 編集の作業単位の後 |
 | 点検の打ち切り緩和 | 数値が増え続ける物語でも全体を点検できる | 状態の同一視の方法を仕様で決める | proposed / assistant | 受入後 |
 | `docs/AUTHORING_GUIDE.md`の更新 | 旧Web Tester中心の手順を7工程へ合わせる | なし（行為と式は採用済み） | proposed / assistant | 約32KBの文書の全面更新になるため、別の作業単位で書く |
@@ -77,7 +77,7 @@ Studio編集の確認手順:
 
 - JSONがfull-fidelity sourceで、TypeScript engineがruntime semanticsの正本。Studioは判断の記録を描くだけで意味論を複製しない。
 - 前提から組む生成器は実行時の意味論を変えない。違和感の判定はエンジンの`perceiveEntity`を読むだけで、出力は通常のモデル。
-- NarrativeGenは独立した物語生成システムとして維持し、2026-11-25の依頼でUnityChatNovelGameでの再生を、2026-11-30の方針で親GameProjects配下の隔離ブリッジ経由のVastCore動的E2E接続（VastCore非改変）を実験対象として認める。AIは見本・試験用の物語と骨子文を書いてよく、作品として採る文章と表現はuserが決める（[作業規則](docs/REPO_LOCAL_RULES.md)）。
+- NarrativeGenは独立した物語生成システムとして維持し、2026-11-25の依頼でUnityChatNovelGameでの再生を、2026-11-30第1回・第2回選択（A3 `runtime_screenframe_in_vastcore`）でVastCore `Packages/com.yushimoji.narrativegen` 経由の `ScreenFrameBuilder` 直結・E2E接続を許可範囲として扱う。AIは見本・試験用の物語と骨子文を書いてよく、作品として採る文章と表現はuserが決める（[作業規則](docs/REPO_LOCAL_RULES.md)）。
 - owner-only production deploymentは公開ではない。public release系はS3までlocked（ゲーム層の凍結中は触らない）。
 
 ## 再開手順
