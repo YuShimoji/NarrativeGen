@@ -1,6 +1,7 @@
 import type { Condition, EntityDef, Model, SessionState } from './types'
 import { evalCondition } from './condition-effect-ops.js'
-import { expandTemplate } from './template.js'
+import type { DescriptionState } from './description-tracker.js'
+import { expandTemplate, expandTemplateWithTracking, type LexiconUsageState } from './template.js'
 
 /**
  * Conversation template for dynamic story insertion.
@@ -111,7 +112,8 @@ export function findMatchingTemplates(
   templates: ConversationTemplate[],
   session: SessionState,
   model: Model,
-  usageState?: TemplateUsageState
+  usageState?: TemplateUsageState,
+  tracked?: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState; seed?: number },
 ): ExpandedTemplate[] {
   const events = session.events ?? {}
 
@@ -136,7 +138,22 @@ export function findMatchingTemplates(
     if (!matchesSessionConditions(template.trigger, session, model)) continue
 
     // Expand template text
-    const expandedText = expandTemplate(template.text, model, session)
+    let expandedText: string
+    if (tracked) {
+      const res = expandTemplateWithTracking(
+        template.text,
+        model,
+        session,
+        tracked.descriptionState ?? {},
+        tracked.seed ?? session.time ?? 0,
+        tracked.lexiconUsage ?? {},
+      )
+      expandedText = res.text
+      tracked.descriptionState = res.descriptionState
+      tracked.lexiconUsage = res.lexiconUsage
+    } else {
+      expandedText = expandTemplate(template.text, model, session)
+    }
 
     results.push({
       templateId: template.id,

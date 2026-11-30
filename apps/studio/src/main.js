@@ -194,7 +194,7 @@ function restart() {
 function choose(choiceId) {
   const current = state.steps[state.cursor]
   try {
-    const step = traceStep(current.session, state.model, choiceId, current.templateUsage)
+    const step = traceStep(current.session, state.model, choiceId, current.templateUsage, current.descriptionState, current.lexiconUsage)
     state.steps = [...state.steps.slice(0, state.cursor + 1), step]
     state.cursor = state.steps.length - 1
   } catch (err) {
@@ -207,7 +207,7 @@ function replay(path) {
   restart()
   for (const choiceId of path) {
     const current = state.steps[state.steps.length - 1]
-    state.steps.push(traceStep(current.session, state.model, choiceId, current.templateUsage))
+    state.steps.push(traceStep(current.session, state.model, choiceId, current.templateUsage, current.descriptionState, current.lexiconUsage))
   }
   state.cursor = state.steps.length - 1
   setView('run')
@@ -218,7 +218,7 @@ function replayQuiet(path) {
     const last = state.steps[state.steps.length - 1]
     const ct = last.scene.choices.find((c) => c.choice.id === choiceId)
     if (!ct || !ct.available) break
-    state.steps.push(traceStep(last.session, state.model, choiceId, last.templateUsage))
+    state.steps.push(traceStep(last.session, state.model, choiceId, last.templateUsage, last.descriptionState, last.lexiconUsage))
   }
   state.cursor = state.steps.length - 1
 }
@@ -238,6 +238,7 @@ function setView(view) {
 const SEG_KIND_LABEL = {
   entity: '物の性質から',
   value: '状態から',
+  lexicon: '言い換え語彙から',
   template: '差し込まれた文',
 }
 
@@ -252,6 +253,10 @@ function segmentHtml(seg, path) {
     }
     case 'value': {
       const cls = seg.source === 'unresolved' ? 'gen gen-bad' : 'gen gen-value'
+      return `<button type="button" class="${cls}" data-seg="${id}">${esc(seg.text)}</button>`
+    }
+    case 'lexicon': {
+      const cls = seg.source === 'unresolved' ? 'gen gen-bad' : 'gen gen-lexicon'
       return `<button type="button" class="${cls}" data-seg="${id}">${esc(seg.text)}</button>`
     }
     case 'conditional':
@@ -297,7 +302,7 @@ function storyHtml(step) {
       <div class="story-text">${textHtml}</div>
       ${scene.text.exact ? '' : '<p class="note">この本文は部分ごとの出所を復元できなかったため、そのまま表示しています。</p>'}
       ${scene.ending ? '<p class="ending">ここで物語は終わります。</p>' : `<ul class="choices">${choices}</ul>`}
-      <p class="legend"><span class="sw sw-entity"></span>物の性質 <span class="sw sw-value"></span>状態 <span class="sw sw-event"></span>出来事 <span class="sw sw-template"></span>差し込まれた文 — 色の付いた語を押すと出所が出ます</p>
+      <p class="legend"><span class="sw sw-entity"></span>物の性質 <span class="sw sw-value"></span>状態 <span class="sw sw-event"></span>出来事 <span class="sw sw-lexicon"></span>言い換え語彙 <span class="sw sw-template"></span>差し込まれた文 — 色の付いた語を押すと出所が出ます</p>
       <div id="seg-detail" class="seg-detail" hidden></div>
     </article>`
 }
@@ -315,6 +320,11 @@ function segDetailHtml(seg) {
     if (seg.source === 'unresolved') return `<b>{${esc(seg.key)}}</b> はどの状態にも無く、そのまま残りました。`
     const src = { variable: '変数', flag: 'フラグ', resource: '数値' }[seg.source]
     return `${src} <span class="term">${esc(seg.key)}</span> の今の値 → 「${esc(seg.text)}」`
+  }
+  if (seg.kind === 'lexicon') {
+    if (seg.source === 'unresolved') return `<b>{@${esc(seg.key)}}</b> は言い換え辞書に見つからず、そのまま残りました。`
+    const scope = seg.entityId ? `（対象: ${esc(n.entity(seg.entityId))}）` : ''
+    return `語彙スロット <span class="term">${esc(seg.key)}</span>${scope} → 「${esc(seg.text)}」`
   }
   return ''
 }
@@ -486,11 +496,12 @@ function compositionCard(step) {
   walk(text.segments)
   const ent = flat.filter((s) => s.kind === 'entity' && s.source !== 'unresolved').length
   const val = flat.filter((s) => s.kind === 'value' && s.source !== 'unresolved').length
-  const bad = flat.filter((s) => (s.kind === 'entity' || s.kind === 'value') && s.source === 'unresolved').length
+  const lex = flat.filter((s) => s.kind === 'lexicon' && s.source !== 'unresolved').length
+  const bad = flat.filter((s) => (s.kind === 'entity' || s.kind === 'value' || s.kind === 'lexicon') && s.source === 'unresolved').length
   const conds = flat.filter((s) => s.kind === 'conditional')
   const matched = templates.filter((t) => t.matched)
   const unmatched = templates.filter((t) => !t.matched)
-  if (!ent && !val && !bad && !conds.length && !templates.length) return ''
+  if (!ent && !val && !lex && !bad && !conds.length && !templates.length) return ''
   const n = state.names
   const s = step.session
   const tplReason = (t) => {
@@ -510,6 +521,7 @@ function compositionCard(step) {
   const lines = []
   if (ent) lines.push(`<li><span class="sw sw-entity"></span>物の性質から ${ent} か所</li>`)
   if (val) lines.push(`<li><span class="sw sw-value"></span>状態から ${val} か所</li>`)
+  if (lex) lines.push(`<li><span class="sw sw-lexicon"></span>言い換え語彙から ${lex} か所</li>`)
   if (bad) lines.push(`<li class="bad-text">解決できない参照 ${bad} か所</li>`)
   for (const c of conds) {
     lines.push(`<li>${c.shown ? '表示した' : '省いた'}条件付きの文: <span class="term">${c.negate ? '!' : ''}${esc(c.condition)}</span>${c.observed !== undefined ? `（今 ${esc(c.observed)}）` : ''}</li>`)
@@ -803,6 +815,23 @@ function defsHtml() {
     return `<div class="def"><div class="def-head"><span class="term">${esc(id)}</span><span class="sub">${uses ? `${uses} か所の条件で使用` : 'どの条件でも使っていない'}</span>
       <button type="button" class="rule-x" data-act="remove-def" data-kind="rule" data-id="${esc(id)}" aria-label="ルールを消す">✕</button></div>${perceptionForm(r, ['knowledgeRules', id])}</div>`
   }).join('')
+  const lexSlots = Object.entries(m.paraphraseLexicon ?? {}).map(([key, entries]) => {
+    const lines = (entries ?? []).map((e) => (typeof e === 'string' ? e : e.text ?? '')).join('\n')
+    return `<div class="def"><div class="def-head"><input class="def-name" value="${esc(key)}" data-rename-lexicon="${esc(key)}" aria-label="語彙スロット名"><span class="node-id">{@${esc(key)}}</span>
+      <button type="button" class="rule-x" data-act="remove-lexicon" data-id="${esc(key)}" aria-label="語彙を消す">✕</button></div>
+      <textarea class="ed-text" rows="2" data-edit="lexicon-variants" data-key="${esc(key)}" aria-label="${esc(key)}の言い換え候補（改行区切り）">${esc(lines)}</textarea></div>`
+  }).join('')
+  const convTpls = (m.conversationTemplates ?? []).map((tpl, i) => {
+    const base = ['conversationTemplates', i]
+    const conds = tpl.trigger?.sessionConditions ?? []
+    return `<div class="def"><div class="def-head"><span class="term">${esc(tpl.id)}</span>
+      <label class="sub">配置 <select ${at([...base, 'insertContext'])}>${options(['append', 'prepend', 'inline'], tpl.insertContext ?? 'append')}</select></label>
+      <label class="sub">優先度 ${valueInput([...base, 'priority'], tpl.priority ?? 50, 'number')}</label>
+      <label class="sub">上限 ${valueInput([...base, 'maxUses'], tpl.maxUses ?? 1, 'number')}</label>
+      ${removeBtn(base, 'テンプレートを消す')}</div>
+      <textarea class="ed-text" rows="2" ${at([...base, 'text'])} aria-label="差し込む文">${esc(tpl.text ?? '')}</textarea>
+      <div class="ec-rules"><span class="ec-label">条件</span>${conds.map((r, ci) => ruleHtml(r, [...base, 'trigger', 'sessionConditions', ci], 'conditions')).join('')}${addRuleSelect([...base, 'trigger', 'sessionConditions'], 'conditions')}</div></div>`
+  }).join('')
   return `<details class="ed-defs" data-open-key="defs" ${state.open.has('defs') ? 'open' : ''}><summary>人物と物（物語全体の定義）</summary>
     <h4>人物と知識</h4><p class="sub">許容幅は予想からのずれの割合です。ずれが許容幅を超えると違和感になります。</p>${chars || '<p class="sub">人物がいません。</p>'}
     <button type="button" class="btn btn-small" data-act="add-character">＋ 人物</button>
@@ -810,6 +839,10 @@ function defsHtml() {
     <button type="button" class="btn btn-small" data-act="add-entity">＋ 物</button>
     <h4>知識ルール</h4>${rules || '<p class="sub">知識ルールがありません。</p>'}
     <button type="button" class="btn btn-small" data-act="add-rule-def">＋ 知識ルール</button>
+    <h4>言い換え辞書（{@語彙}）</h4><p class="sub">1行ごとに候補を書きます。{@スロット名} で本文に挿入できます。</p>${lexSlots || '<p class="sub">言い換え語彙がありません。</p>'}
+    <button type="button" class="btn btn-small" data-act="add-lexicon">＋ 言い換え語彙</button>
+    <h4>会話テンプレート（自動差し込み）</h4>${convTpls || '<p class="sub">会話テンプレートがありません。</p>'}
+    <button type="button" class="btn btn-small" data-act="add-conv-template">＋ 会話テンプレート</button>
   </details>`
 }
 
@@ -850,9 +883,9 @@ function editorHtml(step) {
     <div class="ed-tools">
       <select data-act="insert" aria-label="本文に挿入">
         <option value="">本文に挿入…</option>
-        ${group('物の性質', snippets.entityProps)}${group('状態', snippets.values)}${group('条件付きの文', snippets.conditional)}
+        ${group('物の性質', snippets.entityProps)}${group('状態', snippets.values)}${group('言い換え語彙', snippets.lexicon)}${group('条件付きの文', snippets.conditional)}
       </select>
-      <span class="sub">[物.性質] {状態} {?フラグ:文} の形で書けます</span>
+      <span class="sub">[物.性質] [物~] {状態} {@語彙} {?フラグ:文} の形で書けます</span>
     </div>
     <div class="ed-preview">
       <div class="ed-label">エンジンが組み立てた本文</div>
@@ -877,7 +910,7 @@ function retrace() {
     const last = steps[steps.length - 1]
     const ct = last.scene.choices.find((c) => c.choice.id === id)
     if (!ct || !ct.available) break
-    steps.push(traceStep(last.session, state.model, id, last.templateUsage))
+    steps.push(traceStep(last.session, state.model, id, last.templateUsage, last.descriptionState, last.lexiconUsage))
   }
   state.steps = steps
   state.cursor = Math.min(state.cursor, steps.length - 1)
@@ -987,6 +1020,9 @@ function onEditInput(el) {
     case 'choice-text':
       edit.setChoiceText(state.model, nodeId, el.dataset.cid, el.value)
       return afterEdit(`choice:${el.dataset.cid}`)
+    case 'lexicon-variants':
+      edit.setLexiconSlotVariants(state.model, el.dataset.key, el.value.split('\n'))
+      return afterEdit(`lexicon:${el.dataset.key}`)
     default:
       return undefined
   }
@@ -1092,6 +1128,13 @@ function onEditAction(btn) {
       return afterEdit(`entities/${edit.addEntity(m)}`, { full: true })
     case 'add-rule-def':
       return afterEdit(`knowledgeRules/${edit.addKnowledgeRule(m)}`, { full: true })
+    case 'add-lexicon':
+      return afterEdit(`paraphraseLexicon/${edit.addLexiconSlot(m)}`, { full: true })
+    case 'remove-lexicon':
+      edit.removeLexiconSlot(m, id)
+      return afterEdit(`paraphraseLexicon/${id}`, { full: true })
+    case 'add-conv-template':
+      return afterEdit(`conversationTemplates/${edit.addConversationTemplate(m)}`, { full: true })
     case 'add-profile':
       edit.pushAt(m, ['characters', id, 'knowledgeProfiles'], { domain: `domain_${(m.characters[id].knowledgeProfiles ?? []).length + 1}`, accuracy: 0.5, tolerance: 0.25 })
       return afterEdit(`characters/${id}`, { full: true })
@@ -1354,6 +1397,19 @@ app.addEventListener('change', (event) => {
   if (el.tagName === 'SELECT') onEditChange(el)
   else if (el.type === 'checkbox' && el.dataset.path) onPathEdit(el)
   else if (el.dataset.rename !== undefined) onRename(el)
+  else if (el.dataset.renameLexicon !== undefined) {
+    const oldKey = el.dataset.renameLexicon
+    const newKey = el.value.trim()
+    if (newKey !== oldKey) {
+      try {
+        edit.renameLexiconSlot(state.model, oldKey, newKey)
+        afterEdit(`paraphraseLexicon/${oldKey}`, { full: true })
+      } catch (err) {
+        state.error = err instanceof Error ? err.message : String(err)
+        render()
+      }
+    }
+  }
 })
 app.addEventListener('toggle', (event) => {
   const key = event.target.dataset?.openKey

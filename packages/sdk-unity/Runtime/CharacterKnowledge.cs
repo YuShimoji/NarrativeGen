@@ -6,7 +6,7 @@ using Newtonsoft.Json;
 
 namespace NarrativeGen
 {
-    internal sealed class NarrativeCharacter
+    public sealed class NarrativeCharacter
     {
         [JsonProperty("id")]
         public string Id { get; set; } = string.Empty;
@@ -18,7 +18,7 @@ namespace NarrativeGen
         public List<NarrativeKnowledgeProfile>? Profiles { get; set; }
     }
 
-    internal sealed class NarrativeKnowledgeProfile
+    public sealed class NarrativeKnowledgeProfile
     {
         [JsonProperty("domain")]
         public string Domain { get; set; } = string.Empty;
@@ -30,7 +30,7 @@ namespace NarrativeGen
         public double? Tolerance { get; set; }
     }
 
-    internal sealed class KnowledgeRuleData
+    public sealed class KnowledgeRuleData
     {
         [JsonProperty("character")]
         public string Character { get; set; } = string.Empty;
@@ -45,7 +45,7 @@ namespace NarrativeGen
         public Dictionary<string, double>? Expectations { get; set; }
     }
 
-    internal sealed class KnowledgeRuleCondition : Condition
+    public sealed class KnowledgeRuleCondition : Condition
     {
         [JsonProperty("rule")]
         public string Rule { get; set; } = string.Empty;
@@ -54,7 +54,7 @@ namespace NarrativeGen
         public string Result { get; set; } = string.Empty;
     }
 
-    internal sealed class PerceiveEntityEffect : Effect
+    public sealed class PerceiveEntityEffect : Effect
     {
         [JsonProperty("character")]
         public string Character { get; set; } = string.Empty;
@@ -166,6 +166,32 @@ namespace NarrativeGen
                 Properties = data,
             };
             return InferenceRegistry.Instance.ApplyEffect(result, session);
+        }
+
+        internal static Session ApplyPerceptionPolicies(Session session, NarrativeModel? model)
+        {
+            if (model?.PerceptionPolicies == null || model.PerceptionPolicies.Count == 0)
+                return session;
+            var current = session;
+            foreach (var policy in model.PerceptionPolicies)
+            {
+                if (policy?.Trigger == null || policy.Trigger.Node != current.CurrentNodeId) continue;
+                var eventId = policy.EventId ?? $"event_{policy.Character}_perceives_{policy.Entity}";
+                if (current.Events.ContainsKey(eventId)) continue;
+                var effect = new PerceiveEntityEffect
+                {
+                    Type = "perceiveEntity",
+                    Character = policy.Character,
+                    Entity = policy.Entity,
+                    Domain = policy.Domain,
+                    Expectations = policy.Expectations,
+                    EventId = eventId,
+                    EventName = policy.EventName,
+                    OnlyIfNoticed = policy.OnlyIfNoticed,
+                };
+                current = Perceive(effect, current, model);
+            }
+            return current;
         }
 
         private static bool TryGetParticipants(

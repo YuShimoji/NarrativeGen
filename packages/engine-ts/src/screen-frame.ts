@@ -197,7 +197,7 @@ export function playScreenFrames(model: Model, choiceIds: readonly string[], opt
   const frames = [buildScreenFrame(model, route, options)]
   for (const id of choiceIds) {
     const last = route[route.length - 1]
-    route.push(traceStep(last.session, model, id, last.templateUsage))
+    route.push(traceStep(last.session, model, id, last.templateUsage, last.descriptionState, last.lexiconUsage))
     frames.push(buildScreenFrame(model, route, options))
   }
   return frames

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as edit from '../src/edit.js'
+import { makeMultiPremise, makePremise } from '../src/premise-form.js'
 
 const base = () => ({
   modelType: 'adventure-playthrough',
@@ -109,4 +110,53 @@ test('renaming a scene follows every reference; deleting removes what led to it'
   assert.deepEqual(m.nodes.a.choices, [])
   assert.equal('perceptionPolicies' in m, false)
   assert.throws(() => edit.deleteNode(m, 'a'))
+})
+
+test('lexicon slots, conversation templates, snippets, and multi-stage premise builder work cleanly', () => {
+  const m = base()
+  m.entities = { stone: { id: 'stone', name: '砂岩', properties: { grade: { key: 'grade', type: 'number', defaultValue: 3 } } } }
+
+  const key = edit.addLexiconSlot(m, 'air')
+  assert.equal(key, 'air')
+  edit.setLexiconSlotVariants(m, 'air', ['乾いた風', '砂混じりの突風'])
+  edit.renameLexiconSlot(m, 'air', 'breeze')
+  assert.deepEqual(m.paraphraseLexicon.breeze, ['乾いた風', '砂混じりの突風'])
+
+  const ti = edit.addConversationTemplate(m, '{@breeze}')
+  assert.equal(m.conversationTemplates[ti].text, '{@breeze}')
+
+  const snippets = edit.textSnippets(m)
+  assert.ok(snippets.entityProps.some((s) => s.text === '[stone~]'))
+  assert.ok(snippets.lexicon.some((s) => s.text === '{@breeze}'))
+
+  edit.removeLexiconSlot(m, 'breeze')
+  assert.equal('paraphraseLexicon' in m, false)
+
+  const single = makePremise({
+    title: 'Single',
+    thing: '石',
+    property: '重さ',
+    actual: 10,
+    people: [{ id: 'person_1', name: 'A', domain: 'd', accuracy: 0.8, tolerance: 0.1, expected: 5 }],
+  })
+  assert.equal('stages' in single, false)
+
+  const multi = makeMultiPremise({
+    title: 'Multi',
+    thing: '風速計',
+    property: '風速',
+    actual: 14,
+    people: [{ id: 'person_1', name: 'レン', domain: 'geo', accuracy: 0.9, tolerance: 0.15, expected: 6 }],
+    environmentName: '砂岩峡谷',
+    environmentKey: 'humidity',
+    environmentValue: '0.2',
+    lexiconKey: 'air_feel',
+    lexiconVariants: ['乾いた風', '突風'],
+    nextThing: '砂岩層',
+    nextProperty: '風化',
+    nextActual: 18,
+  })
+  assert.equal(multi.stages.length, 2)
+  assert.equal(multi.environment.humidity, 0.2)
+  assert.deepEqual(multi.paraphraseLexicon.air_feel, ['乾いた風', '突風'])
 })

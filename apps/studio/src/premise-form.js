@@ -31,6 +31,69 @@ export function makePremise({ title, thing, property, actual, people, include = 
   return premise
 }
 
+/** Build a multi-stage premise with optional world environment and paraphrase lexicon. */
+export function makeMultiPremise({
+  title,
+  thing,
+  property,
+  actual,
+  people,
+  include = [],
+  ending,
+  environmentName,
+  environmentKey,
+  environmentValue,
+  lexiconKey,
+  lexiconVariants = [],
+  nextStageId = 'stage_2',
+  nextThing,
+  nextProperty,
+  nextActual,
+  continueOn = 'verified',
+}) {
+  const premise = makePremise({ title, thing, property, actual, people, include, ending })
+  const present = premise.scene.present
+  if (environmentKey) {
+    const num = Number(environmentValue)
+    const isNum = environmentValue !== '' && environmentValue !== undefined && Number.isFinite(num)
+    premise.environment = {
+      ...(environmentName ? { region_name: environmentName } : {}),
+      [environmentKey]: isNum ? num : String(environmentValue ?? ''),
+    }
+  } else if (environmentName) {
+    premise.environment = { region_name: environmentName }
+  }
+  const cleanVariants = lexiconVariants.map((v) => String(v).trim()).filter(Boolean)
+  if (lexiconKey && cleanVariants.length) {
+    premise.paraphraseLexicon = { [lexiconKey]: cleanVariants }
+  }
+  const nextPropKey = nextProperty && nextProperty !== property ? 'next_value' : customProperty
+  const secondThing = nextThing || `${thing}の次地点`
+  const secondActual = Number.isFinite(nextActual) ? nextActual : actual
+  premise.entities.next_thing = {
+    id: 'next_thing',
+    name: secondThing,
+    properties: { [nextPropKey]: { key: nextPropKey, type: 'number', defaultValue: secondActual } },
+    description: `${secondThing}の詳細な観測対象。`,
+  }
+  if (nextPropKey !== customProperty) {
+    premise.wording.propertyNames[nextPropKey] = nextProperty
+  }
+  for (const person of people) {
+    premise.beliefs.push({
+      character: person.id,
+      entity: 'next_thing',
+      domain: person.domain,
+      expectations: { [nextPropKey]: person.expected },
+    })
+  }
+  premise.stages = [
+    { id: 'stage_1', focus: customFocus, present: [...present], continueOn: [continueOn] },
+    { id: nextStageId || 'stage_2', focus: 'next_thing', present: [...present] },
+  ]
+  return premise
+}
+
 function orderedJson(value) {
   return JSON.stringify(value, (_, item) =>
     item && typeof item === 'object' && !Array.isArray(item)

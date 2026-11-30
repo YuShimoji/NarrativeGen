@@ -17,6 +17,7 @@ export const ROUTES = [
   { name: 'blue-selvedge', model: 'models/examples/blue-selvedge.json', path: ['go_loom', 'ask_thread', 'go_cloth', 'match_thread', 'go_desk', 'give_maker'] },
   { name: 'ebb-stair', model: 'models/examples/ebb-stair.json', path: ['go_steps', 'wait', 'read', 'signal'] },
   { name: 'cheeseburger-weight', model: 'models/generated/cheeseburger-weight.json', path: ['look_detective_a', 'verify_detective_a'] },
+  { name: 'sandstone-expedition', model: 'models/generated/sandstone-expedition.json', path: ['bridge__look_surveyor_ren', 'bridge__verify_surveyor_ren', 'go_alcove', 'alcove__look_surveyor_ren', 'alcove__verify_surveyor_ren'] },
 ]
 
 export function routeDocument(route) {

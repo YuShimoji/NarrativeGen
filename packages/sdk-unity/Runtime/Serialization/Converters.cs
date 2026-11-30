@@ -22,6 +22,7 @@ namespace NarrativeGen.Serialization
             };
             s.Converters.Add(new ConditionConverter());
             s.Converters.Add(new EffectConverter());
+            s.Converters.Add(new ParaphraseVariantConverter());
             return s;
         }
     }
@@ -31,6 +32,9 @@ namespace NarrativeGen.Serialization
     /// </summary>
     public class ConditionConverter : JsonConverter
     {
+        /// <inheritdoc />
+        public override bool CanWrite => false;
+
         /// <inheritdoc />
         public override bool CanConvert(Type objectType) => typeof(Condition).IsAssignableFrom(objectType);
 
@@ -76,6 +80,9 @@ namespace NarrativeGen.Serialization
     public class EffectConverter : JsonConverter
     {
         /// <inheritdoc />
+        public override bool CanWrite => false;
+
+        /// <inheritdoc />
         public override bool CanConvert(Type objectType) => typeof(Effect).IsAssignableFrom(objectType);
 
         /// <inheritdoc />
@@ -109,6 +116,76 @@ namespace NarrativeGen.Serialization
                 return;
             }
             JObject.FromObject(value, serializer).WriteTo(writer);
+        }
+    }
+
+    /// <summary>
+    /// Deserializes string or object entries in <c>paraphraseLexicon</c>.
+    /// </summary>
+    public class ParaphraseVariantConverter : JsonConverter
+    {
+        /// <inheritdoc />
+        public override bool CanConvert(Type objectType) => objectType == typeof(ParaphraseVariant);
+
+        /// <inheritdoc />
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null) return null;
+            if (reader.TokenType == JsonToken.String)
+            {
+                return new ParaphraseVariant { Text = Convert.ToString(reader.Value) ?? string.Empty };
+            }
+            var jo = JObject.Load(reader);
+            var variant = new ParaphraseVariant
+            {
+                Text = jo["text"]?.Value<string>() ?? string.Empty,
+                Weight = jo["weight"]?.Value<double?>()
+            };
+            if (jo["match"] is JObject matchObj)
+            {
+                variant.Match = new System.Collections.Generic.Dictionary<string, object>();
+                foreach (var prop in matchObj.Properties())
+                {
+                    var val = prop.Value.Type switch
+                    {
+                        JTokenType.Boolean => (object)prop.Value.Value<bool>(),
+                        JTokenType.Integer => prop.Value.Value<long>(),
+                        JTokenType.Float => prop.Value.Value<double>(),
+                        _ => prop.Value.Value<string>() ?? string.Empty
+                    };
+                    variant.Match[prop.Name] = val;
+                }
+            }
+            return variant;
+        }
+
+        /// <inheritdoc />
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+        {
+            if (value is not ParaphraseVariant v)
+            {
+                writer.WriteNull();
+                return;
+            }
+            if ((v.Match == null || v.Match.Count == 0) && !v.Weight.HasValue)
+            {
+                writer.WriteValue(v.Text);
+                return;
+            }
+            writer.WriteStartObject();
+            writer.WritePropertyName("text");
+            writer.WriteValue(v.Text);
+            if (v.Match != null && v.Match.Count > 0)
+            {
+                writer.WritePropertyName("match");
+                serializer.Serialize(writer, v.Match);
+            }
+            if (v.Weight.HasValue)
+            {
+                writer.WritePropertyName("weight");
+                writer.WriteValue(v.Weight.Value);
+            }
+            writer.WriteEndObject();
         }
     }
 }

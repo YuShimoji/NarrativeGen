@@ -3,6 +3,9 @@ import { resolveProperty, getEntityProperties } from './entities.js'
 import type { DescriptionState } from './description-tracker.js'
 import { hasEvent } from './event-entity.js'
 import { getUndescribedKeys, markDescribed } from './description-tracker.js'
+import type { ConditionalVariant, ParaphraseEntry } from './paraphrase.js'
+
+export type LexiconUsageState = Record<string, number>
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -67,13 +70,115 @@ export function readTextCondition(condition: string, session: SessionState): {
   return { passed: false }
 }
 
-export function expandTemplateCore(text: string, model: Model, session: SessionState): string {
+function resolveLexiconMatchValue(
+  key: string,
+  entityId: string | undefined,
+  expected: string | number | boolean,
+  model: Model,
+  session: SessionState,
+): string | number | boolean | undefined {
+  if (entityId) {
+    if (model.entities?.[entityId]) {
+      const prop = resolveProperty(entityId, key, model.entities)
+      if (prop?.defaultValue !== undefined) return prop.defaultValue
+    }
+    const evVal = session.events?.[entityId]?.properties?.[key]?.defaultValue
+    if (evVal !== undefined) return evVal
+  }
+  if (session.variables && Object.prototype.hasOwnProperty.call(session.variables, key)) {
+    return session.variables[key]
+  }
+  if (session.flags && Object.prototype.hasOwnProperty.call(session.flags, key)) {
+    return session.flags[key]
+  }
+  if (session.resources && Object.prototype.hasOwnProperty.call(session.resources, key)) {
+    return session.resources[key]
+  }
+  if (typeof expected === 'boolean' && hasEvent(key, session)) {
+    return true
+  }
+  return undefined
+}
+
+function matchesLexiconVariant(
+  variant: ConditionalVariant,
+  entityId: string | undefined,
+  model: Model,
+  session: SessionState,
+): boolean {
+  if (!variant.match) return true
+  for (const [key, expected] of Object.entries(variant.match)) {
+    const actual = resolveLexiconMatchValue(key, entityId, expected, model, session)
+    if (actual === undefined) return false
+    if (actual === expected) continue
+    if (
+      typeof actual !== 'boolean' &&
+      typeof expected !== 'boolean' &&
+      Number.isFinite(Number(actual)) &&
+      Number.isFinite(Number(expected)) &&
+      Number(actual) === Number(expected)
+    ) {
+      continue
+    }
+    return false
+  }
+  return true
+}
+
+function normalizeLexiconEntry(entry: ParaphraseEntry): ConditionalVariant {
+  return typeof entry === 'string' ? { text: entry } : entry
+}
+
+export function selectLexiconVariant(
+  slotKey: string,
+  entityId: string | undefined,
+  model: Model,
+  session: SessionState,
+  lexiconUsage: LexiconUsageState,
+  seed: number,
+): string | undefined {
+  const entries = model.paraphraseLexicon?.[slotKey]
+  if (!entries || entries.length === 0) return undefined
+
+  const variants = entries.map(normalizeLexiconEntry)
+  const conditional = variants.filter((v) => v.match && Object.keys(v.match).length > 0)
+  const unconditional = variants.filter((v) => !v.match || Object.keys(v.match).length === 0)
+  const matched = conditional.filter((v) => matchesLexiconVariant(v, entityId, model, session))
+  const pool = matched.length > 0 ? matched : unconditional.length > 0 ? unconditional : variants
+  if (pool.length === 0) return undefined
+
+  const scores = pool.map((v) => (v.weight ?? 1) / ((lexiconUsage[v.text] ?? 0) + 1))
+  const maxScore = Math.max(...scores)
+  const top = pool.filter((_, i) => scores[i] >= maxScore - 1e-6)
+  const chosen = top[Math.abs(Math.trunc(seed)) % top.length]
+  lexiconUsage[chosen.text] = (lexiconUsage[chosen.text] ?? 0) + 1
+  return chosen.text
+}
+
+export function expandTemplateCore(
+  text: string,
+  model: Model,
+  session: SessionState,
+  lexiconUsage?: LexiconUsageState,
+  seed: number = 0,
+): string {
   if (!text) return text
 
   let result = text.replace(/\{\?(!?)([^:}]+):([^}]*)\}/g, (_match, neg: string, cond: string, body: string) => {
     const { passed } = readTextCondition(cond, session)
     return passed !== (neg === '!') ? body : ''
   })
+
+  if (model.paraphraseLexicon) {
+    const usage = lexiconUsage ?? {}
+    let seedCounter = seed
+    result = result.replace(/\{@([^@{}]+?)(?:@([^@{}]+))?\}/g, (whole, slotKey: string, entityId?: string) => {
+      const selected = selectLexiconVariant(slotKey, entityId, model, session, usage, seedCounter)
+      if (selected === undefined) return whole
+      seedCounter++
+      return selected
+    })
+  }
 
   // Phase 1: Entity references [entity_id] and [entity_id.property]
   // Lookup order: model.entities (static) → session.events (dynamic)
@@ -113,8 +218,8 @@ export function expandTemplateCore(text: string, model: Model, session: SessionS
     return `[${ref}]`
   })
 
-  // Phase 1: Variable/flag/resource references {name} (skip {? conditional leftovers)
-  result = result.replace(/\{([^?}][^}]*)\}/g, (_match, key: string) => {
+  // Phase 1: Variable/flag/resource references {name} (skip {? conditional and {@ lexicon leftovers)
+  result = result.replace(/\{([^?}@][^}]*)\}/g, (_match, key: string) => {
     // Variables first
     if (session.variables && key in session.variables) {
       return String(session.variables[key])
@@ -166,6 +271,7 @@ export function expandTemplate(
 export interface ExpandWithTrackingResult {
   text: string
   descriptionState: DescriptionState
+  lexiconUsage: LexiconUsageState
 }
 
 /**
@@ -183,16 +289,19 @@ export interface ExpandWithTrackingResult {
  * @param session - Current session state
  * @param descState - Current description tracking state
  * @param seed - Random seed for deterministic property selection
- * @returns Expanded text and updated description state
+ * @param lexiconUsage - Current lexicon variant usage counts
+ * @returns Expanded text and updated description/lexicon tracking state
  */
 export function expandTemplateWithTracking(
   text: string,
   model: Model,
   session: SessionState,
   descState: DescriptionState = {},
-  seed: number = 0
+  seed: number = 0,
+  lexiconUsage: LexiconUsageState = {},
 ): ExpandWithTrackingResult {
-  if (!text) return { text, descriptionState: descState }
+  const nextLexiconUsage: LexiconUsageState = { ...lexiconUsage }
+  if (!text) return { text, descriptionState: descState, lexiconUsage: nextLexiconUsage }
 
   const afterLegacy = applyLegacySessionPlaceholders(text, session)
 
@@ -230,7 +339,7 @@ export function expandTemplateWithTracking(
     }
 
     // Deterministic selection using seed
-    const selectedKey = candidateKeys[seedCounter % candidateKeys.length]
+    const selectedKey = candidateKeys[Math.abs(Math.trunc(seedCounter)) % candidateKeys.length]
     seedCounter++
 
     // Mark as described
@@ -242,7 +351,7 @@ export function expandTemplateWithTracking(
     return `${selectedKey}: ${value}`
   })
 
-  const expanded = expandTemplateCore(processed, model, session)
+  const expanded = expandTemplateCore(processed, model, session, nextLexiconUsage, seedCounter)
 
-  return { text: expanded, descriptionState: state }
+  return { text: expanded, descriptionState: state, lexiconUsage: nextLexiconUsage }
 }

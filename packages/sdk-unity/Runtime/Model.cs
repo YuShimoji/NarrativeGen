@@ -46,13 +46,19 @@ namespace NarrativeGen
         public List<ConversationTemplate>? ConversationTemplates { get; set; }
 
         [JsonProperty("variables")]
-        internal Dictionary<string, object>? InitialVariables { get; set; }
+        public Dictionary<string, object>? InitialVariables { get; set; }
 
         [JsonProperty("characters")]
-        internal Dictionary<string, NarrativeCharacter>? Characters { get; set; }
+        public Dictionary<string, NarrativeCharacter>? Characters { get; set; }
 
         [JsonProperty("knowledgeRules")]
-        internal Dictionary<string, KnowledgeRuleData>? KnowledgeRules { get; set; }
+        public Dictionary<string, KnowledgeRuleData>? KnowledgeRules { get; set; }
+
+        [JsonProperty("perceptionPolicies")]
+        public List<PerceptionPolicyData>? PerceptionPolicies { get; set; }
+
+        [JsonProperty("paraphraseLexicon")]
+        public Dictionary<string, List<ParaphraseVariant>>? ParaphraseLexicon { get; set; }
 
         [JsonProperty("nodes")]
         public Dictionary<string, Node> Nodes { get; set; } = new();
@@ -280,7 +286,7 @@ namespace NarrativeGen
         public object Value { get; set; } = string.Empty;
     }
 
-    internal sealed class PropertyCondition : Condition
+    public sealed class PropertyCondition : Condition
     {
         [JsonProperty("entity")]
         public string EntityId { get; set; } = string.Empty;
@@ -293,6 +299,60 @@ namespace NarrativeGen
 
         [JsonProperty("value")]
         public object? Value { get; set; }
+    }
+
+    /// <summary>
+    /// Entry in <c>model.paraphraseLexicon</c> (string or conditional variant).
+    /// </summary>
+    public sealed class ParaphraseVariant
+    {
+        [JsonProperty("text")]
+        public string Text { get; set; } = string.Empty;
+
+        [JsonProperty("match")]
+        public Dictionary<string, object>? Match { get; set; }
+
+        [JsonProperty("weight")]
+        public double? Weight { get; set; }
+    }
+
+    /// <summary>
+    /// Automatic perception policy triggered when entering a target node.
+    /// </summary>
+    public sealed class PerceptionPolicyData
+    {
+        [JsonProperty("id")]
+        public string Id { get; set; } = string.Empty;
+
+        [JsonProperty("trigger")]
+        public PerceptionPolicyTrigger Trigger { get; set; } = new();
+
+        [JsonProperty("character")]
+        public string Character { get; set; } = string.Empty;
+
+        [JsonProperty("entity")]
+        public string Entity { get; set; } = string.Empty;
+
+        [JsonProperty("domain")]
+        public string Domain { get; set; } = string.Empty;
+
+        [JsonProperty("expectations")]
+        public Dictionary<string, double>? Expectations { get; set; }
+
+        [JsonProperty("eventId")]
+        public string? EventId { get; set; }
+
+        [JsonProperty("eventName")]
+        public string? EventName { get; set; }
+
+        [JsonProperty("onlyIfNoticed")]
+        public bool OnlyIfNoticed { get; set; }
+    }
+
+    public sealed class PerceptionPolicyTrigger
+    {
+        [JsonProperty("node")]
+        public string Node { get; set; } = string.Empty;
     }
 
     /// <summary>

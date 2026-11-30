@@ -79,6 +79,16 @@ WritingPage 連携を実装する前に、最小契約と非互換時挙動を�
 
 Studioの物語一覧とWritingPageのドキュメントの入出力メニューから取り込み・書き出しができる。[接続の申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続)に操作と確認方法を置く。
 
+## wp-ng-0.3: Story Wiki＋章連携（構想段階・未採択・アドバンスド課題）
+
+2026-11-30 の本人指示に基づき、将来のアドバンスド課題として **構想段階（未採択）** の案を記録する。現行の本番入出力契約は引き続き `wp-ng-0.2` とし、実装着手時は既存の実装着手ゲート（サンプル検証・双方合意）を通す。
+
+- **想定連携対象**: WritingPage の Story Wiki（`js/story-wiki.js`）と章管理（`chapter-store.js`）
+- **想定マッピング（案）**:
+  - Story Wiki エントリ（人物 / 物・場所 / 用語） ⇄ NarrativeGen `characters` / `entities` / `paraphraseLexicon`
+  - WritingPage 章構成（章ID・順番・概要） ⇄ NarrativeGen `stages` / 場面グループのメタ情報
+  - 非採用・未定事項: Wiki 上の自由記述と形式化パラメータの競合解消規則、章単位の前提再生成時の差分マージ方式
+
 ## 関連
 
 - `docs/specs/pipeline-workflow.md`

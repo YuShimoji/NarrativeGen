@@ -77,10 +77,25 @@ namespace NarrativeGen
             NarrativeModel model,
             Dictionary<string, int>? usageState = null)
         {
+            return FindMatchingTemplatesTracked(templates, session, model, usageState, null, null, 0);
+        }
+
+        internal static List<ExpandedTemplate> FindMatchingTemplatesTracked(
+            IList<ConversationTemplate> templates,
+            Session session,
+            NarrativeModel model,
+            Dictionary<string, int>? usageState,
+            Dictionary<string, HashSet<string>>? descriptionState,
+            Dictionary<string, int>? lexiconUsage,
+            int seed,
+            Action<Dictionary<string, HashSet<string>>, Dictionary<string, int>>? updateTracked = null)
+        {
             var usage = usageState ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var results = new List<ExpandedTemplate>();
             var sorted = templates.OrderByDescending(t => t.Priority ?? 0).ToList();
             var ctx = EvaluationContext.FromSession(session, model);
+            var curDesc = descriptionState;
+            var curLex = lexiconUsage;
 
             foreach (var template in sorted)
             {
@@ -99,7 +114,19 @@ namespace NarrativeGen
                 if (!MatchesSessionConditions(template.Trigger, ctx))
                     continue;
 
-                var expandedText = NarrativeText.ExpandTemplate(template.Text, model, session);
+                string expandedText;
+                if (curDesc != null || curLex != null)
+                {
+                    var tracked = NarrativeText.ExpandTemplateWithTracking(template.Text, model, session, curDesc, seed, curLex);
+                    expandedText = tracked.Text;
+                    curDesc = tracked.DescriptionState;
+                    curLex = tracked.LexiconUsage;
+                    updateTracked?.Invoke(curDesc, curLex);
+                }
+                else
+                {
+                    expandedText = NarrativeText.ExpandTemplate(template.Text, model, session);
+                }
                 results.Add(new ExpandedTemplate
                 {
                     TemplateId = template.Id,

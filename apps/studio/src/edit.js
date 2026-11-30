@@ -436,11 +436,63 @@ export function keyKind(rule) {
   }
 }
 
+/** Add or replace a paraphrase lexicon slot from newline/comma-delimited text lines. */
+export function addLexiconSlot(model, preferredKey) {
+  if (!model.paraphraseLexicon) model.paraphraseLexicon = {}
+  const key = preferredKey && !/\s|\{@|\}/.test(preferredKey) && !model.paraphraseLexicon[preferredKey]
+    ? preferredKey
+    : uniqueId('slot', new Set(Object.keys(model.paraphraseLexicon)))
+  model.paraphraseLexicon[key] = ['候補A', '候補B']
+  return key
+}
+
+export function setLexiconSlotVariants(model, key, lines) {
+  if (!model.paraphraseLexicon) model.paraphraseLexicon = {}
+  const prev = model.paraphraseLexicon[key] ?? []
+  const cleaned = lines.map((s) => s.trim()).filter(Boolean)
+  model.paraphraseLexicon[key] = cleaned.map((text, idx) => {
+    const existing = prev[idx]
+    if (existing && typeof existing === 'object') return { ...existing, text }
+    return text
+  })
+}
+
+export function renameLexiconSlot(model, oldKey, newKey) {
+  const lex = model.paraphraseLexicon
+  if (!lex?.[oldKey]) throw new Error(`語彙スロット ${oldKey} がありません`)
+  if (!newKey || /[\s{}@]/.test(newKey)) throw new Error('語彙スロット名は空白や {}@ を含まない文字にしてください')
+  if (newKey === oldKey) return
+  if (lex[newKey]) throw new Error(`語彙スロット ${newKey} は既にあります`)
+  model.paraphraseLexicon = sameOrder(lex, oldKey, newKey, lex[oldKey])
+}
+
+export function removeLexiconSlot(model, key) {
+  if (!model.paraphraseLexicon) return
+  delete model.paraphraseLexicon[key]
+  if (Object.keys(model.paraphraseLexicon).length === 0) delete model.paraphraseLexicon
+}
+
+export function addConversationTemplate(model, text = '') {
+  if (!model.conversationTemplates) model.conversationTemplates = []
+  const taken = new Set(model.conversationTemplates.map((t) => t.id))
+  const id = uniqueId('tpl', taken)
+  model.conversationTemplates.push({
+    id,
+    trigger: { sessionConditions: [] },
+    text,
+    insertContext: 'append',
+    priority: 50,
+    maxUses: 1,
+  })
+  return model.conversationTemplates.length - 1
+}
+
 /** Snippets the text helper inserts into the story text. */
 export function textSnippets(model) {
   const entityProps = []
   for (const [id, e] of Object.entries(model.entities ?? {})) {
     entityProps.push({ label: `${e.name ?? id} の名前`, text: `[${id}]` })
+    entityProps.push({ label: `${e.name ?? id} の説明（初回／再訪）`, text: `[${id}~]` })
     for (const key of Object.keys(e.properties ?? {})) {
       entityProps.push({ label: `${e.name ?? id} の ${key}`, text: `[${id}.${key}]` })
     }
@@ -448,7 +500,8 @@ export function textSnippets(model) {
   const keys = knownKeys(model)
   const values = [...keys.variable, ...keys.resource, ...keys.flag].map((k) => ({ label: k, text: `{${k}}` }))
   const conditional = keys.flag.map((k) => ({ label: `${k} がオンの時だけ`, text: `{?${k}:ここに文}` }))
-  return { entityProps, values, conditional }
+  const lexicon = Object.keys(model.paraphraseLexicon ?? {}).map((k) => ({ label: k, text: `{@${k}}` }))
+  return { entityProps, values, conditional, lexicon }
 }
 
 export function choiceWording(text) {

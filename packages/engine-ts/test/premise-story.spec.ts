@@ -11,6 +11,7 @@ import {
   getAvailableChoices,
   loadModel,
   resolveNarrativeDisplayText,
+  resolveNarrativeDisplayTextTracked,
   startSession,
 } from '../src/index.js'
 import type { StoryPremise } from '../src/index.js'
@@ -269,5 +270,46 @@ describe('premise-story (SP-PREMISE-001)', { timeout: 30_000 }, () => {
   it.each(SAMPLES)('keeps the committed generated story in step with its premise: %s', (sample) => {
     const committed = JSON.parse(fs.readFileSync(path.join(repoRoot, `models/generated/${sample}.json`), 'utf-8'))
     expect(generateStory(readPremise(sample)).model).toEqual(committed)
+  })
+
+  it('chains multi-stage premises with environment properties, lexicon slots, and [entity~] tracking', () => {
+    const premise = readPremise('sandstone-expedition')
+    const { model, derivation } = generateStory(premise)
+    expect(model.startNode).toBe('bridge__start')
+    expect(model.entities?.world_env?.properties?.humidity?.defaultValue).toBe(0.2)
+    expect(model.flags?.dust_haze).toBe(true)
+    expect(model.variables?.weather_note).toBe('乾いた砂風')
+
+    const check = checkModel(model)
+    expect(check.stuck).toEqual([])
+    expect(check.unresolvedRefs).toEqual([])
+    expect(check.missingTargets).toEqual([])
+    expect(check.errors).toEqual([])
+    expect(derivation.ending).toBe('verified')
+
+    let session = startSession(model)
+    const usage: Record<string, number> = {}
+    let descState = {}
+    let lexUsage: Record<string, number> = {}
+    const texts: string[] = []
+
+    const pathChoices = ['bridge__look_surveyor_ren', 'bridge__verify_surveyor_ren', 'go_alcove', 'alcove__look_surveyor_ren']
+    for (const cid of pathChoices) {
+      session = applyChoice(session, model, cid)
+      const raw = model.nodes[session.nodeId].text ?? ''
+      const disp = resolveNarrativeDisplayTextTracked(raw, model, session, {
+        templateUsage: usage,
+        descriptionState: descState,
+        lexiconUsage: lexUsage,
+      })
+      descState = disp.descriptionState
+      lexUsage = disp.lexiconUsage
+      texts.push(disp.text)
+    }
+    expect(session.variables.場所).toBe('砂岩の壁龕')
+    // Conversation template dust_haze_note fires in alcove and expands {@air_feel} + [alcove_strata~]
+    expect(texts[2]).toContain('乾いた砂風')
+    expect(texts[2]).toContain('erosion: 18')
+    expect(texts[3]).toContain('記録係のメモ')
   })
 })

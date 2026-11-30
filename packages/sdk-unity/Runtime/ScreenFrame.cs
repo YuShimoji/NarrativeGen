@@ -101,6 +101,7 @@ namespace NarrativeGen
         private readonly List<ScreenNote> m_Notes = new();
         private IReadOnlyDictionary<string, HashSet<string>>? m_Descriptions;
         private IReadOnlyDictionary<string, int>? m_TemplateUsage;
+        private IReadOnlyDictionary<string, int>? m_LexiconUsage;
         private int m_Step;
 
         public Session Session { get; private set; }
@@ -155,9 +156,11 @@ namespace NarrativeGen
                     DescriptionSeed = (int)Session.Time,
                     DescriptionState = m_Descriptions,
                     TemplateUsageState = m_TemplateUsage,
+                    LexiconUsageState = m_LexiconUsage,
                 });
             m_Descriptions = display.DescriptionState;
             m_TemplateUsage = display.TemplateUsageState;
+            m_LexiconUsage = display.LexiconUsageState;
 
             var newNotes = DiffNotes(eventsBefore, fromNodeId);
             m_Notes.AddRange(newNotes);

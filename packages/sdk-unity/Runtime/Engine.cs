@@ -39,7 +39,7 @@ namespace NarrativeGen
         public static Runtime.Session StartSession(NarrativeModel model)
         {
             EnsureInitialized();
-            return new Runtime.Session(
+            var session = new Runtime.Session(
                 model.StartNode,
                 model.InitialFlags ?? new Dictionary<string, bool>(),
                 model.InitialResources ?? new Dictionary<string, double>(),
@@ -48,6 +48,7 @@ namespace NarrativeGen
                 time: 0,
                 events: null
             );
+            return CharacterKnowledge.ApplyPerceptionPolicies(session, model);
         }
 
         /// <summary>
@@ -99,6 +100,7 @@ namespace NarrativeGen
                 current = current.With(currentNodeId: resolvedTarget);
             }
 
+            current = CharacterKnowledge.ApplyPerceptionPolicies(current, model);
             current = current.With(time: current.Time + 1);
             return current;
         }

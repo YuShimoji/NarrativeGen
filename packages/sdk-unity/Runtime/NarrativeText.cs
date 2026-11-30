@@ -15,8 +15,9 @@ namespace NarrativeGen
         private static readonly Regex s_NodeId = new(@"\{nodeId\}", RegexOptions.Compiled);
         private static readonly Regex s_Time = new(@"\{time\}", RegexOptions.Compiled);
         private static readonly Regex s_Conditional = new(@"\{\?(!?)([^:}]+):([^}]*)\}", RegexOptions.Compiled);
+        private static readonly Regex s_LexiconSlot = new(@"\{@([^@{}]+?)(?:@([^@{}]+))?\}", RegexOptions.Compiled);
         private static readonly Regex s_BracketRef = new(@"\[([^\]]+)\]", RegexOptions.Compiled);
-        private static readonly Regex s_CurlyRef = new(@"\{([^?}][^}]*)\}", RegexOptions.Compiled);
+        private static readonly Regex s_CurlyRef = new(@"\{([^?}@][^}]*)\}", RegexOptions.Compiled);
         private static readonly Regex s_ComparisonCond = new(@"^(\w+)(>=|<=|>|<|==|!=)(.+)$", RegexOptions.Compiled);
         private static readonly Regex s_EntityTilde = new(@"\[(\w+)~\]", RegexOptions.Compiled);
 
@@ -53,7 +54,12 @@ namespace NarrativeGen
         /// <summary>
         /// 段階1以降（段階0なし）。TS の <c>expandTemplateCore</c> に相当。
         /// </summary>
-        public static string ExpandTemplateCore(string text, NarrativeModel model, Session session)
+        public static string ExpandTemplateCore(
+            string text,
+            NarrativeModel model,
+            Session session,
+            Dictionary<string, int>? lexiconUsage = null,
+            int seed = 0)
         {
             if (string.IsNullOrEmpty(text)) return text;
             var result = s_Conditional.Replace(text, m =>
@@ -65,9 +71,118 @@ namespace NarrativeGen
                 if (negate) condResult = !condResult;
                 return condResult ? body : string.Empty;
             });
+            if (model.ParaphraseLexicon != null)
+            {
+                var usage = lexiconUsage ?? new Dictionary<string, int>(StringComparer.Ordinal);
+                var seedCounter = seed;
+                result = s_LexiconSlot.Replace(result, m =>
+                {
+                    var slotKey = m.Groups[1].Value;
+                    var entityId = m.Groups[2].Success ? m.Groups[2].Value : null;
+                    var selected = SelectLexiconVariant(slotKey, entityId, model, session, usage, seedCounter);
+                    if (selected == null) return m.Value;
+                    seedCounter++;
+                    return selected;
+                });
+            }
             result = s_BracketRef.Replace(result, m => ResolveBracket(m.Groups[1].Value, model, session));
             result = s_CurlyRef.Replace(result, m => ResolveCurly(m.Groups[1].Value, session));
             return result;
+        }
+
+        internal static string? SelectLexiconVariant(
+            string slotKey,
+            string? entityId,
+            NarrativeModel model,
+            Session session,
+            Dictionary<string, int> lexiconUsage,
+            int seed)
+        {
+            if (model.ParaphraseLexicon == null ||
+                !model.ParaphraseLexicon.TryGetValue(slotKey, out var entries) ||
+                entries == null || entries.Count == 0)
+            {
+                return null;
+            }
+
+            var conditional = new List<ParaphraseVariant>();
+            var unconditional = new List<ParaphraseVariant>();
+            foreach (var v in entries)
+            {
+                if (v.Match != null && v.Match.Count > 0) conditional.Add(v);
+                else unconditional.Add(v);
+            }
+
+            var matched = conditional.Where(v => MatchesLexiconVariant(v, entityId, model, session)).ToList();
+            var pool = matched.Count > 0 ? matched : (unconditional.Count > 0 ? unconditional : entries);
+            if (pool.Count == 0) return null;
+
+            var scores = new double[pool.Count];
+            var maxScore = double.NegativeInfinity;
+            for (var i = 0; i < pool.Count; i++)
+            {
+                var v = pool[i];
+                var used = lexiconUsage.TryGetValue(v.Text, out var c) ? c : 0;
+                var score = (v.Weight ?? 1.0) / (used + 1.0);
+                scores[i] = score;
+                if (score > maxScore) maxScore = score;
+            }
+
+            var top = new List<ParaphraseVariant>();
+            for (var i = 0; i < pool.Count; i++)
+            {
+                if (scores[i] >= maxScore - 1e-6) top.Add(pool[i]);
+            }
+
+            var chosen = top[Math.Abs(seed) % top.Count];
+            lexiconUsage[chosen.Text] = (lexiconUsage.TryGetValue(chosen.Text, out var prev) ? prev : 0) + 1;
+            return chosen.Text;
+        }
+
+        private static bool MatchesLexiconVariant(ParaphraseVariant variant, string? entityId, NarrativeModel model, Session session)
+        {
+            if (variant.Match == null) return true;
+            foreach (var kv in variant.Match)
+            {
+                var actual = ResolveLexiconMatchValue(kv.Key, entityId, kv.Value, model, session);
+                if (actual == null) return false;
+                if (!LexiconValuesEqual(actual, kv.Value)) return false;
+            }
+            return true;
+        }
+
+        private static object? ResolveLexiconMatchValue(string key, string? entityId, object expected, NarrativeModel model, Session session)
+        {
+            if (!string.IsNullOrEmpty(entityId))
+            {
+                if (model.Entities != null && model.Entities.ContainsKey(entityId!))
+                {
+                    var prop = Entity.ResolveProperty(model.Entities, entityId!, key);
+                    if (prop?.DefaultValue != null) return prop.DefaultValue;
+                }
+                if (session.Events.TryGetValue(entityId!, out var ev) && ev.Properties != null &&
+                    ev.Properties.TryGetValue(key, out var ep) && ep?.DefaultValue != null)
+                {
+                    return ep.DefaultValue;
+                }
+            }
+            if (session.Variables.TryGetValue(key, out var v)) return v;
+            if (session.Flags.TryGetValue(key, out var f)) return f;
+            if (session.Resources.TryGetValue(key, out var r)) return r;
+            if (expected is bool && session.Events.ContainsKey(key)) return true;
+            return null;
+        }
+
+        private static bool LexiconValuesEqual(object actual, object expected)
+        {
+            if (actual is bool ab && expected is bool eb) return ab == eb;
+            if (actual is bool || expected is bool) return false;
+            if (RuntimeNumber.TryRead(actual, out var an) && RuntimeNumber.TryRead(expected, out var en))
+                return Math.Abs(an - en) < 1e-9;
+            return string.Equals(
+                Convert.ToString(actual, CultureInfo.InvariantCulture),
+                Convert.ToString(expected, CultureInfo.InvariantCulture),
+                StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -80,21 +195,24 @@ namespace NarrativeGen
         }
 
         /// <summary>
-        /// <c>[entity~]</c> 描写追跡付き展開。TS の <c>expandTemplateWithTracking</c> に相当。
+        /// <c>[entity~]</c> 描写追跡および <c>{@slot}</c> 言い換え辞書展開。TS の <c>expandTemplateWithTracking</c> に相当。
         /// </summary>
         public static ExpandWithTrackingResult ExpandTemplateWithTracking(
             string text,
             NarrativeModel model,
             Session session,
             IReadOnlyDictionary<string, HashSet<string>>? descriptionState = null,
-            int seed = 0)
+            int seed = 0,
+            IReadOnlyDictionary<string, int>? lexiconUsage = null)
         {
+            var nextLexiconUsage = CloneLexiconUsage(lexiconUsage);
             if (string.IsNullOrEmpty(text))
             {
                 return new ExpandWithTrackingResult
                 {
                     Text = text,
-                    DescriptionState = CloneDescriptionState(descriptionState)
+                    DescriptionState = CloneDescriptionState(descriptionState),
+                    LexiconUsage = nextLexiconUsage
                 };
             }
 
@@ -135,19 +253,34 @@ namespace NarrativeGen
                 return selectedKey + ": " + value;
             });
 
-            var expanded = ExpandTemplateCore(processed, model, session);
-            return new ExpandWithTrackingResult { Text = expanded, DescriptionState = state };
+            var expanded = ExpandTemplateCore(processed, model, session, nextLexiconUsage, seedCounter);
+            return new ExpandWithTrackingResult
+            {
+                Text = expanded,
+                DescriptionState = state,
+                LexiconUsage = nextLexiconUsage
+            };
         }
 
 
         /// <summary>
-        /// 描写追跡の出力（エンティティID → 既に描写したプロパティキー）。
+        /// 描写追跡と言い換え辞書使用回数の出力。
         /// </summary>
         public sealed class ExpandWithTrackingResult
         {
             public string Text { get; set; } = string.Empty;
             public Dictionary<string, HashSet<string>> DescriptionState { get; set; } =
                 new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, int> LexiconUsage { get; set; } =
+                new Dictionary<string, int>(StringComparer.Ordinal);
+        }
+
+        internal static Dictionary<string, int> CloneLexiconUsage(IReadOnlyDictionary<string, int>? src)
+        {
+            var d = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (src == null) return d;
+            foreach (var kv in src) d[kv.Key] = kv.Value;
+            return d;
         }
 
         private static Dictionary<string, HashSet<string>> CloneDescriptionState(IReadOnlyDictionary<string, HashSet<string>>? src)

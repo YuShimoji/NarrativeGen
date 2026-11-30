@@ -1,0 +1,1087 @@
+{
+  "modelType": "adventure-playthrough",
+  "startNode": "bridge__start",
+  "flags": {
+    "dust_haze": true
+  },
+  "resources": {},
+  "variables": {
+    "場所": "峡谷の前哨デッキ",
+    "humidity": 0.2,
+    "weather_note": "乾いた砂風"
+  },
+  "entities": {
+    "canyon_gauge": {
+      "id": "canyon_gauge",
+      "name": "峡谷の風速計",
+      "properties": {
+        "reading": {
+          "key": "reading",
+          "type": "number",
+          "defaultValue": 14
+        }
+      },
+      "description": "砂塵に晒された観測装置"
+    },
+    "alcove_strata": {
+      "id": "alcove_strata",
+      "name": "壁龕の砂岩層",
+      "properties": {
+        "erosion": {
+          "key": "erosion",
+          "type": "number",
+          "defaultValue": 18
+        }
+      },
+      "description": "風蝕で層理が露出した赤色砂岩の窪み"
+    },
+    "world_env": {
+      "id": "world_env",
+      "name": "環境",
+      "properties": {
+        "humidity": {
+          "key": "humidity",
+          "type": "number",
+          "defaultValue": 0.2
+        },
+        "dust_haze": {
+          "key": "dust_haze",
+          "type": "boolean",
+          "defaultValue": true
+        },
+        "weather_note": {
+          "key": "weather_note",
+          "type": "string",
+          "defaultValue": "乾いた砂風"
+        }
+      }
+    }
+  },
+  "characters": {
+    "surveyor_ren": {
+      "id": "surveyor_ren",
+      "name": "測量手レン",
+      "knowledgeProfiles": [
+        {
+          "domain": "geology",
+          "accuracy": 0.9,
+          "tolerance": 0.15
+        },
+        {
+          "domain": "geology+bridge+scout_mina",
+          "accuracy": 0.9,
+          "tolerance": 0.212903
+        },
+        {
+          "domain": "geology+alcove+scout_mina",
+          "accuracy": 0.9,
+          "tolerance": 0.212903
+        }
+      ]
+    },
+    "scout_mina": {
+      "id": "scout_mina",
+      "name": "先遣員ミナ",
+      "knowledgeProfiles": [
+        {
+          "domain": "geology",
+          "accuracy": 0.65,
+          "tolerance": 0.3
+        },
+        {
+          "domain": "geology+bridge+surveyor_ren",
+          "accuracy": 0.65,
+          "tolerance": 0.212903
+        },
+        {
+          "domain": "geology+alcove+surveyor_ren",
+          "accuracy": 0.65,
+          "tolerance": 0.212903
+        }
+      ]
+    }
+  },
+  "knowledgeRules": {
+    "belief_bridge__surveyor_ren_canyon_gauge": {
+      "character": "surveyor_ren",
+      "entity": "canyon_gauge",
+      "domain": "geology",
+      "expectations": {
+        "reading": 6
+      }
+    },
+    "belief_bridge__scout_mina_canyon_gauge": {
+      "character": "scout_mina",
+      "entity": "canyon_gauge",
+      "domain": "geology",
+      "expectations": {
+        "reading": 11
+      }
+    },
+    "belief_alcove__surveyor_ren_alcove_strata": {
+      "character": "surveyor_ren",
+      "entity": "alcove_strata",
+      "domain": "geology",
+      "expectations": {
+        "erosion": 8
+      }
+    },
+    "belief_alcove__scout_mina_alcove_strata": {
+      "character": "scout_mina",
+      "entity": "alcove_strata",
+      "domain": "geology",
+      "expectations": {
+        "erosion": 15
+      }
+    }
+  },
+  "nodes": {
+    "bridge__start": {
+      "id": "bridge__start",
+      "text": "[canyon_gauge]がある。測量手レン、先遣員ミナがいる。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__look_surveyor_ren",
+          "text": "測量手レンが見る 〔蓋然 58%〕",
+          "target": "bridge__s1_look_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "canyon_gauge",
+              "domain": "geology",
+              "expectations": {
+                "reading": 6
+              },
+              "eventId": "bridge__notice_surveyor_ren",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "bridge__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 42%〕",
+          "target": "bridge__s2_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "canyon_gauge",
+              "domain": "geology",
+              "expectations": {
+                "reading": 11
+              },
+              "eventId": "bridge__notice_scout_mina",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s1_look_surveyor_ren": {
+      "id": "bridge__s1_look_surveyor_ren",
+      "text": "測量手レンは[canyon_gauge]を見る。風速値は[bridge__notice_surveyor_ren.expected_value]のはずだと思っていた。実際は[bridge__notice_surveyor_ren.actual_value]。測量手レンは違和感を覚える。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 31%〕",
+          "target": "bridge__s3_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "primary_property": {
+                  "defaultValue": "reading"
+                },
+                "actual_value": {
+                  "defaultValue": 14
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 34%〕",
+          "target": "bridge__s4_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "outcome": {
+                  "defaultValue": "heard"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "bridge__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 22%〕",
+          "target": "bridge__s5_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "canyon_gauge",
+              "domain": "geology",
+              "expectations": {
+                "reading": 11
+              },
+              "eventId": "bridge__notice_scout_mina",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s2_look_scout_mina": {
+      "id": "bridge__s2_look_scout_mina",
+      "text": "先遣員ミナは[canyon_gauge]を見る。風速値は11のはずだと思っていて、実際の[canyon_gauge.reading]はその見込みの幅に収まる。先遣員ミナは何も気に留めない。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__look_surveyor_ren",
+          "text": "測量手レンが見る 〔蓋然 100%〕",
+          "target": "bridge__s6_look_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "canyon_gauge",
+              "domain": "geology",
+              "expectations": {
+                "reading": 6
+              },
+              "eventId": "bridge__notice_surveyor_ren",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s3_verify_surveyor_ren": {
+      "id": "bridge__s3_verify_surveyor_ren",
+      "text": "測量手レンは[canyon_gauge]の風速値を確かめる。[canyon_gauge.reading]。見込みの6とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "go_alcove",
+          "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+          "target": "alcove__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "砂岩の壁龕"
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s4_tell_surveyor_ren_scout_mina": {
+      "id": "bridge__s4_tell_surveyor_ren_scout_mina",
+      "text": "測量手レンは先遣員ミナに、[canyon_gauge]の風速値が思っていたのと違うと話す。先遣員ミナはまだそれを見ていない。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 65%〕",
+          "target": "bridge__s7_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "canyon_gauge",
+              "domain": "geology+bridge+surveyor_ren",
+              "expectations": {
+                "reading": 8.096774
+              },
+              "eventId": "bridge__notice_scout_mina_heard_surveyor_ren",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s5_look_scout_mina": {
+      "id": "bridge__s5_look_scout_mina",
+      "text": "先遣員ミナは[canyon_gauge]を見る。風速値は11のはずだと思っていて、実際の[canyon_gauge.reading]はその見込みの幅に収まる。先遣員ミナは何も気に留めない。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 44%〕",
+          "target": "bridge__s8_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_scout_mina",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s6_look_surveyor_ren": {
+      "id": "bridge__s6_look_surveyor_ren",
+      "text": "測量手レンは[canyon_gauge]を見る。風速値は[bridge__notice_surveyor_ren.expected_value]のはずだと思っていた。実際は[bridge__notice_surveyor_ren.actual_value]。測量手レンは違和感を覚える。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 44%〕",
+          "target": "bridge__s8_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_scout_mina",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s7_look_scout_mina": {
+      "id": "bridge__s7_look_scout_mina",
+      "text": "先遣員ミナは[canyon_gauge]を見る。風速値は[bridge__notice_scout_mina_heard_surveyor_ren.expected_value]のはずだと思っていた。実際は[bridge__notice_scout_mina_heard_surveyor_ren.actual_value]。先遣員ミナは違和感を覚える。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 42%〕",
+          "target": "bridge__s9_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "primary_property": {
+                  "defaultValue": "reading"
+                },
+                "actual_value": {
+                  "defaultValue": 14
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s8_tell_surveyor_ren_scout_mina": {
+      "id": "bridge__s8_tell_surveyor_ren_scout_mina",
+      "text": "測量手レンは先遣員ミナに、[canyon_gauge]の風速値が思っていたのと違うと話す。先遣員ミナは自分で見て何も気に留めなかった。二人の見方は食い違う。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__relook_scout_mina",
+          "text": "先遣員ミナが見直す 〔蓋然 48%〕",
+          "target": "bridge__s10_relook_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "canyon_gauge",
+              "domain": "geology+bridge+surveyor_ren",
+              "expectations": {
+                "reading": 8.096774
+              },
+              "eventId": "bridge__notice_scout_mina_heard_surveyor_ren",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s9_verify_surveyor_ren": {
+      "id": "bridge__s9_verify_surveyor_ren",
+      "text": "測量手レンは[canyon_gauge]の風速値を確かめる。[canyon_gauge.reading]。見込みの6とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "go_alcove",
+          "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+          "target": "alcove__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "砂岩の壁龕"
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s10_relook_scout_mina": {
+      "id": "bridge__s10_relook_scout_mina",
+      "text": "先遣員ミナは測量手レンの話を踏まえて、[canyon_gauge]をもう一度見る。風速値は[bridge__notice_scout_mina_heard_surveyor_ren.expected_value]のはず。実際は[bridge__notice_scout_mina_heard_surveyor_ren.actual_value]。今度は先遣員ミナも違和感を覚える。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__relook_surveyor_ren",
+          "text": "測量手レンが見直す 〔蓋然 52%〕",
+          "target": "bridge__s11_relook_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "canyon_gauge",
+              "domain": "geology+bridge+scout_mina",
+              "expectations": {
+                "reading": 8.096774
+              },
+              "eventId": "bridge__notice_surveyor_ren_heard_scout_mina",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s11_relook_surveyor_ren": {
+      "id": "bridge__s11_relook_surveyor_ren",
+      "text": "測量手レンは先遣員ミナの話を踏まえて、[canyon_gauge]をもう一度見る。風速値は[bridge__notice_surveyor_ren_heard_scout_mina.expected_value]のはず。実際は[bridge__notice_surveyor_ren_heard_scout_mina.actual_value]。測量手レンの違和感は残る。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "bridge__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 51%〕",
+          "target": "bridge__s12_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "bridge__notice_surveyor_ren_heard_scout_mina",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "bridge__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "canyon_gauge"
+                },
+                "primary_property": {
+                  "defaultValue": "reading"
+                },
+                "actual_value": {
+                  "defaultValue": 14
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "bridge__s12_verify_surveyor_ren": {
+      "id": "bridge__s12_verify_surveyor_ren",
+      "text": "測量手レンは[canyon_gauge]の風速値を確かめる。[canyon_gauge.reading]。見込みの8.096774とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "案内役",
+      "choices": [
+        {
+          "id": "go_alcove",
+          "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+          "target": "alcove__start",
+          "effects": [
+            {
+              "type": "setVariable",
+              "key": "場所",
+              "value": "砂岩の壁龕"
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__start": {
+      "id": "alcove__start",
+      "text": "[alcove_strata]がある。測量手レン、先遣員ミナがいる。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__look_surveyor_ren",
+          "text": "測量手レンが見る 〔蓋然 58%〕",
+          "target": "alcove__s1_look_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "alcove_strata",
+              "domain": "geology",
+              "expectations": {
+                "erosion": 8
+              },
+              "eventId": "alcove__notice_surveyor_ren",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "alcove__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 42%〕",
+          "target": "alcove__s2_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "alcove_strata",
+              "domain": "geology",
+              "expectations": {
+                "erosion": 15
+              },
+              "eventId": "alcove__notice_scout_mina",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s1_look_surveyor_ren": {
+      "id": "alcove__s1_look_surveyor_ren",
+      "text": "測量手レンは[alcove_strata]を見る。風化深度は[alcove__notice_surveyor_ren.expected_value]のはずだと思っていた。実際は[alcove__notice_surveyor_ren.actual_value]。測量手レンは違和感を覚える。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 31%〕",
+          "target": "alcove__s3_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "primary_property": {
+                  "defaultValue": "erosion"
+                },
+                "actual_value": {
+                  "defaultValue": 18
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "alcove__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 34%〕",
+          "target": "alcove__s4_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "outcome": {
+                  "defaultValue": "heard"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "alcove__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 22%〕",
+          "target": "alcove__s5_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "alcove_strata",
+              "domain": "geology",
+              "expectations": {
+                "erosion": 15
+              },
+              "eventId": "alcove__notice_scout_mina",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s2_look_scout_mina": {
+      "id": "alcove__s2_look_scout_mina",
+      "text": "先遣員ミナは[alcove_strata]を見る。風化深度は15のはずだと思っていて、実際の[alcove_strata.erosion]はその見込みの幅に収まる。先遣員ミナは何も気に留めない。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__look_surveyor_ren",
+          "text": "測量手レンが見る 〔蓋然 100%〕",
+          "target": "alcove__s6_look_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "alcove_strata",
+              "domain": "geology",
+              "expectations": {
+                "erosion": 8
+              },
+              "eventId": "alcove__notice_surveyor_ren",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s3_verify_surveyor_ren": {
+      "id": "alcove__s3_verify_surveyor_ren",
+      "text": "測量手レンは[alcove_strata]の風化深度を確かめる。[alcove_strata.erosion]。見込みの8とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "記録係"
+    },
+    "alcove__s4_tell_surveyor_ren_scout_mina": {
+      "id": "alcove__s4_tell_surveyor_ren_scout_mina",
+      "text": "測量手レンは先遣員ミナに、[alcove_strata]の風化深度が思っていたのと違うと話す。先遣員ミナはまだそれを見ていない。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__look_scout_mina",
+          "text": "先遣員ミナが見る 〔蓋然 65%〕",
+          "target": "alcove__s7_look_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "alcove_strata",
+              "domain": "geology+alcove+surveyor_ren",
+              "expectations": {
+                "erosion": 10.935484
+              },
+              "eventId": "alcove__notice_scout_mina_heard_surveyor_ren",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s5_look_scout_mina": {
+      "id": "alcove__s5_look_scout_mina",
+      "text": "先遣員ミナは[alcove_strata]を見る。風化深度は15のはずだと思っていて、実際の[alcove_strata.erosion]はその見込みの幅に収まる。先遣員ミナは何も気に留めない。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 44%〕",
+          "target": "alcove__s8_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_scout_mina",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s6_look_surveyor_ren": {
+      "id": "alcove__s6_look_surveyor_ren",
+      "text": "測量手レンは[alcove_strata]を見る。風化深度は[alcove__notice_surveyor_ren.expected_value]のはずだと思っていた。実際は[alcove__notice_surveyor_ren.actual_value]。測量手レンは違和感を覚える。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__tell_surveyor_ren_scout_mina",
+          "text": "測量手レンが先遣員ミナに話す 〔蓋然 44%〕",
+          "target": "alcove__s8_tell_surveyor_ren_scout_mina",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren",
+              "value": true
+            },
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_scout_mina",
+              "value": false
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__tell_surveyor_ren_scout_mina",
+              "name": "測量手レンが先遣員ミナに話した",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "listener": {
+                  "defaultValue": "scout_mina"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "outcome": {
+                  "defaultValue": "disagreement"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s7_look_scout_mina": {
+      "id": "alcove__s7_look_scout_mina",
+      "text": "先遣員ミナは[alcove_strata]を見る。風化深度は[alcove__notice_scout_mina_heard_surveyor_ren.expected_value]のはずだと思っていた。実際は[alcove__notice_scout_mina_heard_surveyor_ren.actual_value]。先遣員ミナは違和感を覚える。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 44%〕",
+          "target": "alcove__s9_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "primary_property": {
+                  "defaultValue": "erosion"
+                },
+                "actual_value": {
+                  "defaultValue": 18
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s8_tell_surveyor_ren_scout_mina": {
+      "id": "alcove__s8_tell_surveyor_ren_scout_mina",
+      "text": "測量手レンは先遣員ミナに、[alcove_strata]の風化深度が思っていたのと違うと話す。先遣員ミナは自分で見て何も気に留めなかった。二人の見方は食い違う。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__relook_scout_mina",
+          "text": "先遣員ミナが見直す 〔蓋然 48%〕",
+          "target": "alcove__s10_relook_scout_mina",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "scout_mina",
+              "entity": "alcove_strata",
+              "domain": "geology+alcove+surveyor_ren",
+              "expectations": {
+                "erosion": 10.935484
+              },
+              "eventId": "alcove__notice_scout_mina_heard_surveyor_ren",
+              "eventName": "先遣員ミナの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s9_verify_surveyor_ren": {
+      "id": "alcove__s9_verify_surveyor_ren",
+      "text": "測量手レンは[alcove_strata]の風化深度を確かめる。[alcove_strata.erosion]。見込みの8とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "記録係"
+    },
+    "alcove__s10_relook_scout_mina": {
+      "id": "alcove__s10_relook_scout_mina",
+      "text": "先遣員ミナは測量手レンの話を踏まえて、[alcove_strata]をもう一度見る。風化深度は[alcove__notice_scout_mina_heard_surveyor_ren.expected_value]のはず。実際は[alcove__notice_scout_mina_heard_surveyor_ren.actual_value]。今度は先遣員ミナも違和感を覚える。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__relook_surveyor_ren",
+          "text": "測量手レンが見直す 〔蓋然 51%〕",
+          "target": "alcove__s11_relook_surveyor_ren",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "surveyor_ren",
+              "entity": "alcove_strata",
+              "domain": "geology+alcove+scout_mina",
+              "expectations": {
+                "erosion": 10.935484
+              },
+              "eventId": "alcove__notice_surveyor_ren_heard_scout_mina",
+              "eventName": "測量手レンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s11_relook_surveyor_ren": {
+      "id": "alcove__s11_relook_surveyor_ren",
+      "text": "測量手レンは先遣員ミナの話を踏まえて、[alcove_strata]をもう一度見る。風化深度は[alcove__notice_surveyor_ren_heard_scout_mina.expected_value]のはず。実際は[alcove__notice_surveyor_ren_heard_scout_mina.actual_value]。測量手レンの違和感は残る。",
+      "speaker": "記録係",
+      "choices": [
+        {
+          "id": "alcove__verify_surveyor_ren",
+          "text": "測量手レンが確かめる 〔蓋然 49%〕",
+          "target": "alcove__s12_verify_surveyor_ren",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "alcove__notice_surveyor_ren_heard_scout_mina",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "alcove__verify_surveyor_ren",
+              "name": "測量手レンが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "surveyor_ren"
+                },
+                "source_entity": {
+                  "defaultValue": "alcove_strata"
+                },
+                "primary_property": {
+                  "defaultValue": "erosion"
+                },
+                "actual_value": {
+                  "defaultValue": 18
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "alcove__s12_verify_surveyor_ren": {
+      "id": "alcove__s12_verify_surveyor_ren",
+      "text": "測量手レンは[alcove_strata]の風化深度を確かめる。[alcove_strata.erosion]。見込みの10.935484とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "記録係"
+    }
+  },
+  "paraphraseLexicon": {
+    "air_feel": [
+      {
+        "text": "乾いた砂風が視界をかすめる",
+        "match": {
+          "humidity": 0.2
+        },
+        "weight": 2
+      },
+      "重たい霧が谷底に沈んでいる"
+    ],
+    "strata_surface": [
+      "風化した砂岩の縞模様が剥き出しになっている",
+      "赤茶けた地層の割れ目が日差しを受けている"
+    ]
+  },
+  "conversationTemplates": [
+    {
+      "id": "dust_haze_note",
+      "trigger": {
+        "sessionConditions": [
+          {
+            "type": "variable",
+            "key": "場所",
+            "op": "==",
+            "value": "砂岩の壁龕"
+          }
+        ]
+      },
+      "text": "記録係のメモ: {@air_feel}。対象 [alcove_strata~] の輪郭が浮かぶ。",
+      "insertContext": "append",
+      "priority": 60,
+      "maxUses": 2
+    }
+  ]
+}

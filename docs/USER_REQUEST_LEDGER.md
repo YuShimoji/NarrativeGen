@@ -4,6 +4,8 @@
 
 ## 現在有効な要求
 
+- 2026-11-30: 「NarrativeGen＋WritingPage＋VastCoreへの組み込みテスト確認まで一貫して扱えるようにしたい」「あらかじめ組み込まれた固定化したストーリーではなく、動的にストーリーを生成したい」「WritingPageのWiki連携＋章との連携はできると良いです。ただしまだ構想段階です」 -- 推奨案一括適用（`runtime_state_driven`, `multi_scene_world_chain` + `syntax_paraphrase_separation`, `studio_primary_wp_optional`, `isolated_adapter_e2e`）。`wp-ng-0.3` として Story Wiki + 章連携を [SP-WP-001](specs/writingpage-io-contract.md) に構想段階として記録。
+
 - 2026-11-25: 「このプロジェクトを利用して、Morrowind風の聞いて回るクエストの一つを作成してください。ウィンドウなどUIもそれらしくできればなお良いです。」 — Studioの見本[七人目の渡し賃](../models/examples/ash-ferry.json)。
 
 - 2026-11-22: 「このプロジェクトの構築しようとしている開発ワークフローを体系化したい」「このプロジェクトが実現しようとしているストーリー構築方法についてより具体化したい」「前提をいくつか与えただけで蓋然的にストーリーが構築できるシステムのプロトタイプを構築したい」 -- 初版は [SP-PIPE-001](specs/pipeline-workflow.md) と [SP-PREMISE-001](specs/premise-driven-story.md)。「開発ワークフロー」が物語を作る工程を指すことは同日userが確認（「合っている」）。方式の採否は同日回答済み（SP-PREMISE-001 4節）

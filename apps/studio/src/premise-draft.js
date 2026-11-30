@@ -1,7 +1,7 @@
 import { beatLabel, endingLabel, explainAction, generateStory } from '@narrativegen/engine-ts/browser'
 import sample from '../../../models/premises/cheeseburger-weight-hearsay.json'
 import { esc, num } from './format.js'
-import { customFocus, customProperty, intentBeats, intentEndings, makePremise, readPremiseFile } from './premise-form.js'
+import { customFocus, customProperty, intentBeats, intentEndings, makeMultiPremise, makePremise, readPremiseFile } from './premise-form.js'
 import { downloadJson, openTrialTab } from './studio-files.js'
 
 const form = document.getElementById('draft-form')
@@ -15,6 +15,8 @@ const propertyField = document.getElementById('draft-property-field')
 const titleField = document.getElementById('draft-title-field')
 const title = form.elements.namedItem('story-title')
 const intentField = document.getElementById('draft-intent')
+const worldField = document.getElementById('draft-world')
+const enableWorld = document.getElementById('draft-enable-world')
 const intentEnding = document.getElementById('draft-intent-ending')
 const savePremise = document.getElementById('draft-save-premise')
 const openStory = document.getElementById('draft-open-story')
@@ -104,18 +106,34 @@ function readCustom(fields) {
     const expected = Number(fields.get(`${id}-expected`))
     return { id, name, domain, accuracy, tolerance, expected }
   })
-  return makePremise({
+  const baseArgs = {
     title: fields.get('story-title').trim(),
     thing, property, actual: Number(fields.get('actual')), people,
     include: fields.getAll('intent-beat'),
     ending: fields.get('intent-ending'),
+  }
+  if (!enableWorld.checked) return makePremise(baseArgs)
+  const rawNextActual = fields.get('next-actual')?.trim()
+  const rawVariants = fields.get('lex-variants')?.trim() ?? ''
+  return makeMultiPremise({
+    ...baseArgs,
+    environmentName: fields.get('env-name')?.trim(),
+    environmentKey: fields.get('env-key')?.trim(),
+    environmentValue: fields.get('env-value')?.trim(),
+    lexiconKey: fields.get('lex-key')?.trim(),
+    lexiconVariants: rawVariants ? rawVariants.split(/[、,\n]/).map((s) => s.trim()).filter(Boolean) : [],
+    nextThing: fields.get('next-thing')?.trim(),
+    nextProperty: fields.get('next-property')?.trim(),
+    nextActual: rawNextActual ? Number(rawNextActual) : Number(fields.get('actual')),
+    continueOn: fields.get('continue-on') || 'verified',
   })
 }
 
 function focusValue(premise) {
-  const entity = premise.entities[premise.scene.focus]
-  const key = premise.scene.focus === customFocus ? customProperty : 'weight'
-  return { thing: entity.name, property: premise.wording.propertyNames[key], value: entity.properties[key].defaultValue }
+  const focusId = premise.scene?.focus ?? premise.stages?.[0]?.focus ?? customFocus
+  const entity = premise.entities[focusId]
+  const key = focusId === customFocus ? customProperty : Object.keys(entity?.properties ?? {})[0] ?? 'weight'
+  return { thing: entity.name, property: premise.wording.propertyNames[key] ?? key, value: entity.properties[key].defaultValue }
 }
 
 function outcome(noticed) {
@@ -314,6 +332,7 @@ function setMode(mode) {
   titleField.hidden = !custom
   title.disabled = !custom
   intentField.hidden = !custom
+  worldField.hidden = !custom
   savePremise.hidden = !custom
   newPremise.hidden = custom
   addPerson.hidden = !custom
@@ -350,6 +369,8 @@ function showCustom() {
   for (const check of intentChecks) check.checked = false
   intentEnding.value = ''
   intentField.open = false
+  enableWorld.checked = false
+  worldField.open = false
   personFields.replaceChildren()
   nextPerson = 0
   appendPerson()

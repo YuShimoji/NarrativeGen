@@ -30,6 +30,8 @@
   --value-bg: #e1f4ee;
   --event: #8a4ec2;
   --event-bg: #f1e9fb;
+  --lexicon: #9e5210;
+  --lexicon-bg: #fcecd9;
   --template-bg: #fbf0d8;
   --template-line: #d59b2a;
   --hot: #c2571f;
@@ -160,6 +162,7 @@ main { padding: 20px 24px 40px; max-width: 1440px; margin: 0 auto; }
 .gen-entity { background: var(--entity-bg); color: var(--entity); }
 .gen-value { background: var(--value-bg); color: var(--value); }
 .gen-event { background: var(--event-bg); color: var(--event); }
+.gen-lexicon { background: var(--lexicon-bg); color: var(--lexicon); }
 .gen-bad { background: var(--bad-bg); color: var(--bad); text-decoration-style: wavy; }
 .gen-template { background: var(--template-bg); box-shadow: inset 3px 0 0 var(--template-line); padding: 2px 4px 2px 7px; border-radius: 3px; }
 .gen-cond { border-bottom: 1px dashed var(--line-strong); }
@@ -181,6 +184,7 @@ button.choice:hover { border-color: var(--accent); background: var(--accent-bg);
 .sw-entity { background: var(--entity); }
 .sw-value { background: var(--value); }
 .sw-event { background: var(--event); }
+.sw-lexicon { background: var(--lexicon); }
 .sw-template { background: var(--template-line); }
 .seg-detail {
   margin-top: 12px; padding: 10px 12px; font-size: 14px;

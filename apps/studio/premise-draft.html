@@ -52,6 +52,25 @@
             </fieldset>
             <label>望む結末<select name="intent-ending" id="draft-intent-ending"></select></label>
           </details>
+          <details id="draft-world" class="card draft-card draft-intent" hidden>
+            <summary>多段の場・環境・言い換え辞書（任意）</summary>
+            <label><input type="checkbox" name="enable-world" id="draft-enable-world" /> 多段の場・環境・言い換え辞書を使う</label>
+            <div class="draft-thing-fields">
+              <label>場の環境名<input name="env-name" type="text" placeholder="砂岩の峡谷" /></label>
+              <label>環境の性質キー<input name="env-key" type="text" placeholder="humidity" /></label>
+              <label>環境の値<input name="env-value" type="text" placeholder="0.2" /></label>
+            </div>
+            <div class="draft-thing-fields">
+              <label>語彙スロット名<input name="lex-key" type="text" placeholder="air_feel" /></label>
+              <label>語彙候補（、または改行区切り）<input name="lex-variants" type="text" placeholder="乾いた風、砂混じりの突風" /></label>
+            </div>
+            <div class="draft-thing-fields">
+              <label>次の場の物<input name="next-thing" type="text" placeholder="岸壁の地層" /></label>
+              <label>次の性質名<input name="next-property" type="text" placeholder="風化度" /></label>
+              <label>次の実際の値<input name="next-actual" type="number" step="any" placeholder="12" /></label>
+            </div>
+            <label>次の場へ進むきっかけ<select name="continue-on"><option value="verified">確かめた後（verified）</option><option value="faded">流れた後（faded）</option></select></label>
+          </details>
           <button type="button" id="draft-save-premise" class="btn draft-save-premise" hidden>前提を保存</button>
         </form>
         <aside class="card draft-card draft-result" aria-labelledby="draft-result-title">

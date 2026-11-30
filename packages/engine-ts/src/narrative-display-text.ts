@@ -3,6 +3,7 @@ import {
   applyLegacySessionPlaceholders,
   expandTemplateCore,
   expandTemplateWithTracking,
+  type LexiconUsageState,
 } from './template.js'
 import { findMatchingTemplates, type TemplateUsageState } from './conversation-templates.js'
 import type { DescriptionState } from './description-tracker.js'
@@ -17,6 +18,8 @@ export interface ResolveNarrativeDisplayTextOptions {
   appendConversationTemplates?: boolean
   /** Display counts on this route before entering the scene. */
   templateUsage?: TemplateUsageState
+  /** Lexicon usage counts on this route before entering the scene. */
+  lexiconUsage?: LexiconUsageState
 }
 
 export interface ResolveNarrativeDisplayTextTrackedOptions extends ResolveNarrativeDisplayTextOptions {
@@ -29,6 +32,7 @@ export interface ResolveNarrativeDisplayTextTrackedOptions extends ResolveNarrat
 export interface ResolveNarrativeDisplayTextTrackedResult {
   text: string
   descriptionState: DescriptionState
+  lexiconUsage: LexiconUsageState
 }
 
 /**
@@ -47,21 +51,27 @@ export function resolveNarrativeDisplayText(
 
   let resolved = applyLegacySessionPlaceholders(rawText, session)
 
-  if (model?.entities || session?.events) {
-    resolved = expandTemplateCore(resolved, model, session)
+  if (model?.entities || session?.events || model?.paraphraseLexicon) {
+    resolved = expandTemplateCore(resolved, model, session, options?.lexiconUsage ? { ...options.lexiconUsage } : undefined, session.time)
   }
 
   return appendMatchingText(resolved, model, session, options)
 }
 
-function appendMatchingText(text: string, model: Model, session: SessionState, options?: ResolveNarrativeDisplayTextOptions): string {
+function appendMatchingText(
+  text: string,
+  model: Model,
+  session: SessionState,
+  options?: ResolveNarrativeDisplayTextOptions,
+  tracked?: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState; seed?: number },
+): string {
   if (options?.appendConversationTemplates === false || !model?.conversationTemplates?.length) return text
-  const matches = findMatchingTemplates(model.conversationTemplates, session, model, options?.templateUsage)
+  const matches = findMatchingTemplates(model.conversationTemplates, session, model, options?.templateUsage, tracked)
   return [text, ...matches.map(m => m.expandedText)].filter(Boolean).join(' ')
 }
 
 /**
- * 段階0〜3に加え SP-TEXT の `[entity~]` 描写追跡（段階2）を含む合成。
+ * 段階0〜3に加え SP-TEXT の `[entity~]` 描写追跡（段階2）と `{@slot}` 言い換え辞書を含む合成。
  * 段階0→`[entity~]`→段階1+ は `expandTemplateWithTracking` 内で一括する。
  */
 export function resolveNarrativeDisplayTextTracked(
@@ -70,24 +80,34 @@ export function resolveNarrativeDisplayTextTracked(
   session: SessionState,
   options?: ResolveNarrativeDisplayTextTrackedOptions
 ): ResolveNarrativeDisplayTextTrackedResult {
+  const descIn = options?.descriptionState ?? {}
+  const lexIn: LexiconUsageState = { ...(options?.lexiconUsage ?? {}) }
   if (typeof rawText !== 'string' || !session) {
-    return { text: rawText, descriptionState: options?.descriptionState ?? {} }
+    return { text: rawText, descriptionState: descIn, lexiconUsage: lexIn }
   }
 
-  const descIn = options?.descriptionState ?? {}
   const seed = options?.descriptionSeed ?? 0
 
   let resolved: string
   let descriptionState: DescriptionState
+  let lexiconUsage: LexiconUsageState
 
-  if (model?.entities || session?.events) {
-    const tracked = expandTemplateWithTracking(rawText, model, session, descIn, seed)
+  if (model?.entities || session?.events || model?.paraphraseLexicon) {
+    const tracked = expandTemplateWithTracking(rawText, model, session, descIn, seed, lexIn)
     resolved = tracked.text
     descriptionState = tracked.descriptionState
+    lexiconUsage = tracked.lexiconUsage
   } else {
     resolved = applyLegacySessionPlaceholders(rawText, session)
     descriptionState = descIn
+    lexiconUsage = lexIn
   }
 
-  return { text: appendMatchingText(resolved, model, session, options), descriptionState }
+  const trackedState = { descriptionState, lexiconUsage, seed }
+  const text = appendMatchingText(resolved, model, session, options, trackedState)
+  return {
+    text,
+    descriptionState: trackedState.descriptionState ?? descriptionState,
+    lexiconUsage: trackedState.lexiconUsage ?? lexiconUsage,
+  }
 }

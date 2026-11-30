@@ -9,8 +9,16 @@
  */
 import type { Choice, Condition, Effect, EntityDef, Model, SessionState } from './types'
 import { evalCondition } from './condition-effect-ops.js'
-import { applyLegacySessionPlaceholders, expandTemplateCore, readTextCondition } from './template.js'
-import { resolveNarrativeDisplayText } from './narrative-display-text.js'
+import type { DescriptionState } from './description-tracker.js'
+import {
+  applyLegacySessionPlaceholders,
+  expandTemplateCore,
+  expandTemplateWithTracking,
+  readTextCondition,
+  selectLexiconVariant,
+  type LexiconUsageState,
+} from './template.js'
+import { resolveNarrativeDisplayTextTracked } from './narrative-display-text.js'
 import { findMatchingTemplates, recordTemplateUsage, templateUseCount, type ConversationTemplate, type TemplateUsageState } from './conversation-templates.js'
 import { evaluateKnowledgeRule, perceiveEntity } from './character-knowledge.js'
 import type { KnowledgeEvaluationFact } from './character-knowledge.js'
@@ -37,6 +45,7 @@ export type TextSegment =
       suppliedBy?: string
     }
   | { kind: 'value'; text: string; key: string; source: 'variable' | 'flag' | 'resource' | 'unresolved' }
+  | { kind: 'lexicon'; text: string; key: string; entityId?: string; source: 'lexicon' | 'unresolved' }
   | {
       kind: 'conditional'
       text: string
@@ -57,21 +66,28 @@ export interface TextTrace {
   exact: boolean
 }
 
-const TOKEN = /\{\?(!?)([^:}]+):([^}]*)\}|\[([^\]]+)\]|\{([^?}][^}]*)\}/g
+const TOKEN = /\{\?(!?)([^:}]+):([^}]*)\}|\{@([^@{}]+?)(?:@([^@{}]+))?\}|\[([^\]]+)\]|\{([^?}@][^}]*)\}/g
 
-function segmentText(text: string, model: Model, session: SessionState): TextSegment[] {
+function segmentText(
+  text: string,
+  model: Model,
+  session: SessionState,
+  descState: DescriptionState,
+  lexiconUsage: LexiconUsageState,
+  seedRef: { value: number },
+): TextSegment[] {
   const out: TextSegment[] = []
   let last = 0
   for (const m of text.matchAll(TOKEN)) {
     const start = m.index ?? 0
     if (start > last) out.push({ kind: 'literal', text: text.slice(last, start) })
     last = start + m[0].length
-    const rendered = expandTemplateCore(m[0], model, session)
     if (m[2] !== undefined) {
       const condition = m[2]
       const negate = m[1] === '!'
       const { passed, observed } = readTextCondition(condition, session)
       const shown = passed !== negate
+      const rendered = shown ? expandTemplateCore(m[3] ?? '', model, session) : ''
       out.push({
         kind: 'conditional',
         text: rendered,
@@ -79,12 +95,38 @@ function segmentText(text: string, model: Model, session: SessionState): TextSeg
         negate,
         shown,
         observed,
-        children: shown ? segmentText(m[3] ?? '', model, session) : [],
+        children: shown ? segmentText(m[3] ?? '', model, session, descState, lexiconUsage, seedRef) : [],
       })
     } else if (m[4] !== undefined) {
-      out.push(entitySegment(m[4], rendered, model, session))
-    } else if (m[5] !== undefined) {
-      const key = m[5]
+      const slotKey = m[4]
+      const entityId = m[5]
+      const selected = model.paraphraseLexicon
+        ? selectLexiconVariant(slotKey, entityId, model, session, lexiconUsage, seedRef.value)
+        : undefined
+      if (selected === undefined) {
+        out.push({ kind: 'lexicon', text: m[0], key: slotKey, ...(entityId ? { entityId } : {}), source: 'unresolved' })
+      } else {
+        seedRef.value++
+        const expanded = expandTemplateCore(selected, model, session)
+        out.push({ kind: 'lexicon', text: expanded, key: slotKey, ...(entityId ? { entityId } : {}), source: 'lexicon' })
+      }
+    } else if (m[6] !== undefined) {
+      if (m[6].endsWith('~')) {
+        const entityId = m[6].slice(0, -1)
+        const tracked = expandTemplateWithTracking(m[0], model, session, descState, seedRef.value, lexiconUsage)
+        Object.assign(descState, tracked.descriptionState)
+        seedRef.value++
+        const isStatic = Boolean(model.entities?.[entityId])
+        const isEvent = !isStatic && Boolean(session.events?.[entityId])
+        const source = tracked.text === m[0] ? 'unresolved' : isStatic ? 'entity' : isEvent ? 'event' : 'unresolved'
+        out.push({ kind: 'entity', text: tracked.text, ref: m[6], entityId, property: undefined, source })
+      } else {
+        const rendered = expandTemplateCore(m[0], model, session)
+        out.push(entitySegment(m[6], rendered, model, session))
+      }
+    } else if (m[7] !== undefined) {
+      const rendered = expandTemplateCore(m[0], model, session)
+      const key = m[7]
       const source = session.variables && key in session.variables
         ? 'variable'
         : session.flags && key in session.flags
@@ -119,19 +161,49 @@ function flatten(segments: TextSegment[]): string {
   return segments.map((s) => s.text).join('')
 }
 
-export function traceText(rawText: string, model: Model, session: SessionState, usage?: TemplateUsageState): TextTrace {
+export function traceText(
+  rawText: string,
+  model: Model,
+  session: SessionState,
+  usage?: TemplateUsageState,
+  tracking?: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState },
+): TextTrace {
   if (typeof rawText !== 'string') return { text: '', segments: [], exact: true }
-  const text = resolveNarrativeDisplayText(rawText, model, session, { templateUsage: usage })
-  const segments = segmentText(applyLegacySessionPlaceholders(rawText, session), model, session)
+  const initialDesc = tracking?.descriptionState ?? {}
+  const initialLex = tracking?.lexiconUsage ?? {}
+  const resolved = resolveNarrativeDisplayTextTracked(rawText, model, session, {
+    templateUsage: usage,
+    descriptionState: initialDesc,
+    descriptionSeed: session.time,
+    lexiconUsage: initialLex,
+  })
+  if (tracking) {
+    tracking.descriptionState = resolved.descriptionState
+    tracking.lexiconUsage = resolved.lexiconUsage
+  }
+  const text = resolved.text
+  const segDesc: DescriptionState = Object.fromEntries(
+    Object.entries(initialDesc).map(([k, v]) => [
+      k,
+      { describedKeys: [...v.describedKeys], descriptionCount: v.descriptionCount },
+    ]),
+  )
+  const segLex: LexiconUsageState = { ...initialLex }
+  const seedRef = { value: session.time }
+  const segments = segmentText(applyLegacySessionPlaceholders(rawText, session), model, session, segDesc, segLex, seedRef)
   const matches = model.conversationTemplates?.length
-    ? findMatchingTemplates(model.conversationTemplates, session, model, usage)
+    ? findMatchingTemplates(model.conversationTemplates, session, model, usage, {
+        descriptionState: initialDesc,
+        lexiconUsage: segLex,
+        seed: seedRef.value,
+      })
     : []
   let needsSpace = flatten(segments).length > 0
   for (const match of matches) {
     if (!match.expandedText) continue
     const template = model.conversationTemplates?.find((t) => t.id === match.templateId)
     const children = template
-      ? segmentText(applyLegacySessionPlaceholders(template.text, session), model, session)
+      ? segmentText(applyLegacySessionPlaceholders(template.text, session), model, session, segDesc, segLex, seedRef)
       : [{ kind: 'literal' as const, text: match.expandedText }]
     if (needsSpace) segments.push({ kind: 'literal', text: ' ' })
     needsSpace = true
@@ -408,12 +480,17 @@ export interface SceneTrace {
   ending: boolean
 }
 
-export function traceScene(session: SessionState, model: Model, usage?: TemplateUsageState): SceneTrace {
+export function traceScene(
+  session: SessionState,
+  model: Model,
+  usage?: TemplateUsageState,
+  tracking?: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState },
+): SceneTrace {
   const node = model.nodes[session.nodeId]
   return {
     nodeId: session.nodeId,
     speaker: node?.speaker,
-    text: traceText(node?.text ?? '', model, session, usage),
+    text: traceText(node?.text ?? '', model, session, usage, tracking),
     choices: traceChoices(session, model),
     templates: traceTemplates(session, model, usage),
     ending: !node?.choices || node.choices.length === 0,
@@ -423,6 +500,10 @@ export function traceScene(session: SessionState, model: Model, usage?: Template
 export interface StepTrace {
   /** Display counts after this scene. Supply these when tracing the next step. */
   templateUsage: TemplateUsageState
+  /** Described entity property keys after this scene. */
+  descriptionState: DescriptionState
+  /** Lexicon variant display counts after this scene. */
+  lexiconUsage: LexiconUsageState
   /** null for the opening step */
   choiceId: string | null
   fromNodeId: string | null
@@ -434,15 +515,27 @@ export interface StepTrace {
 }
 
 /** Start a session and record what happened on arrival at the start node. */
-export function traceStart(model: Model, initial?: Partial<SessionState>, usage: TemplateUsageState = {}): StepTrace {
+export function traceStart(
+  model: Model,
+  initial?: Partial<SessionState>,
+  usage: TemplateUsageState = {},
+  descriptionState: DescriptionState = {},
+  lexiconUsage: LexiconUsageState = {},
+): StepTrace {
   const bare = initialSessionState(model, initial)
   const perceptions: PerceptionTrace[] = []
   const session = applyPerceptionPolicies(bare, model, (req, before, after, policyId) => {
     perceptions.push(tracePerception('policy', req, before, after, model, policyId))
   })
-  const scene = traceScene(session, model, usage)
+  const tracking: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState } = {
+    descriptionState,
+    lexiconUsage,
+  }
+  const scene = traceScene(session, model, usage, tracking)
   return {
     templateUsage: usageAfter(scene.text, model, usage),
+    descriptionState: tracking.descriptionState ?? descriptionState,
+    lexiconUsage: tracking.lexiconUsage ?? lexiconUsage,
     choiceId: null,
     fromNodeId: null,
     effects: [],
@@ -454,15 +547,28 @@ export function traceStart(model: Model, initial?: Partial<SessionState>, usage:
 }
 
 /** Apply a choice through the real runtime and record what changed and why. */
-export function traceStep(session: SessionState, model: Model, choiceId: string, usage: TemplateUsageState = {}): StepTrace {
+export function traceStep(
+  session: SessionState,
+  model: Model,
+  choiceId: string,
+  usage: TemplateUsageState = {},
+  descriptionState: DescriptionState = {},
+  lexiconUsage: LexiconUsageState = {},
+): StepTrace {
   const choice = model.nodes[session.nodeId]?.choices?.find((c) => c.id === choiceId)
   const perceptions: PerceptionTrace[] = []
   const next = runChoice(session, model, choiceId, (req, before, after, policyId) => {
     perceptions.push(tracePerception(policyId === undefined ? 'effect' : 'policy', req, before, after, model, policyId))
   })
-  const scene = traceScene(next, model, usage)
+  const tracking: { descriptionState?: DescriptionState; lexiconUsage?: LexiconUsageState } = {
+    descriptionState,
+    lexiconUsage,
+  }
+  const scene = traceScene(next, model, usage, tracking)
   return {
     templateUsage: usageAfter(scene.text, model, usage),
+    descriptionState: tracking.descriptionState ?? descriptionState,
+    lexiconUsage: tracking.lexiconUsage ?? lexiconUsage,
     choiceId,
     fromNodeId: session.nodeId,
     effects: choice?.effects ?? [],
@@ -715,8 +821,12 @@ export function checkModel(model: Model, options: { maxStates?: number } = {}): 
 }
 
 function markUnresolved(seg: TextSegment, nodeId: string, out: Map<string, Set<string>>): void {
-  if ((seg.kind === 'entity' || seg.kind === 'value') && seg.source === 'unresolved') {
-    const ref = seg.kind === 'entity' ? `[${seg.ref}]` : `{${seg.key}}`
+  if ((seg.kind === 'entity' || seg.kind === 'value' || seg.kind === 'lexicon') && seg.source === 'unresolved') {
+    const ref = seg.kind === 'entity'
+      ? `[${seg.ref}]`
+      : seg.kind === 'lexicon'
+        ? `{@${seg.key}${seg.entityId ? `@${seg.entityId}` : ''}}`
+        : `{${seg.key}}`
     if (!out.has(nodeId)) out.set(nodeId, new Set())
     out.get(nodeId)?.add(ref)
   }

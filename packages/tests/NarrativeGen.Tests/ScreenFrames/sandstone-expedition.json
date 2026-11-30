@@ -1,0 +1,305 @@
+{
+  "format": "narrativegen-screen-route",
+  "version": 1,
+  "model": "models/generated/sandstone-expedition.json",
+  "path": [
+    "bridge__look_surveyor_ren",
+    "bridge__verify_surveyor_ren",
+    "go_alcove",
+    "alcove__look_surveyor_ren",
+    "alcove__verify_surveyor_ren"
+  ],
+  "frames": [
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 0,
+      "nodeId": "bridge__start",
+      "choiceId": null,
+      "choiceText": null,
+      "notes": [],
+      "newNote": false,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "案内役",
+      "paragraphs": [
+        [
+          {
+            "text": "峡谷の風速計がある。測量手レン、先遣員ミナがいる。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "bridge__look_surveyor_ren",
+              "text": "測量手レンが見る",
+              "visited": false
+            },
+            {
+              "id": "bridge__look_scout_mina",
+              "text": "先遣員ミナが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 1,
+      "nodeId": "bridge__s1_look_surveyor_ren",
+      "choiceId": "bridge__look_surveyor_ren",
+      "choiceText": "測量手レンが見る",
+      "notes": [
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "案内役",
+      "paragraphs": [
+        [
+          {
+            "text": "測量手レンは峡谷の風速計を見る。風速値は6のはずだと思っていた。実際は14。測量手レンは違和感を覚える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "bridge__verify_surveyor_ren",
+              "text": "測量手レンが確かめる",
+              "visited": false
+            },
+            {
+              "id": "bridge__tell_surveyor_ren_scout_mina",
+              "text": "測量手レンが先遣員ミナに話す",
+              "visited": false
+            },
+            {
+              "id": "bridge__look_scout_mina",
+              "text": "先遣員ミナが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 2,
+      "nodeId": "bridge__s3_verify_surveyor_ren",
+      "choiceId": "bridge__verify_surveyor_ren",
+      "choiceText": "測量手レンが確かめる",
+      "notes": [
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "案内役",
+      "paragraphs": [
+        [
+          {
+            "text": "測量手レンは峡谷の風速計の風速値を確かめる。14。見込みの6とは違っていた。"
+          }
+        ],
+        [
+          {
+            "text": "違和感は確かめられ、事実として残った。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "go_alcove",
+              "text": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 3,
+      "nodeId": "alcove__start",
+      "choiceId": "go_alcove",
+      "choiceText": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。",
+      "notes": [
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンが確かめた"
+        }
+      ],
+      "newNote": false,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "記録係",
+      "paragraphs": [
+        [
+          {
+            "text": "壁龕の砂岩層がある。測量手レン、先遣員ミナがいる。 記録係のメモ: 乾いた砂風が視界をかすめる。対象 erosion: 18 の輪郭が浮かぶ。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "alcove__look_surveyor_ren",
+              "text": "測量手レンが見る",
+              "visited": false
+            },
+            {
+              "id": "alcove__look_scout_mina",
+              "text": "先遣員ミナが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 4,
+      "nodeId": "alcove__s1_look_surveyor_ren",
+      "choiceId": "alcove__look_surveyor_ren",
+      "choiceText": "測量手レンが見る",
+      "notes": [
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンが確かめた"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": null,
+      "place": "",
+      "speaker": "記録係",
+      "paragraphs": [
+        [
+          {
+            "text": "測量手レンは壁龕の砂岩層を見る。風化深度は8のはずだと思っていた。実際は18。測量手レンは違和感を覚える。 記録係のメモ: 乾いた砂風が視界をかすめる。対象 erosion: 18 の輪郭が浮かぶ。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "choice",
+          "label": "選択肢",
+          "choices": [
+            {
+              "id": "alcove__verify_surveyor_ren",
+              "text": "測量手レンが確かめる",
+              "visited": false
+            },
+            {
+              "id": "alcove__tell_surveyor_ren_scout_mina",
+              "text": "測量手レンが先遣員ミナに話す",
+              "visited": false
+            },
+            {
+              "id": "alcove__look_scout_mina",
+              "text": "先遣員ミナが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "standard",
+      "step": 5,
+      "nodeId": "alcove__s3_verify_surveyor_ren",
+      "choiceId": "alcove__verify_surveyor_ren",
+      "choiceText": "測量手レンが確かめる",
+      "notes": [
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンが確かめた"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンの違和感"
+        },
+        {
+          "source": "測量手レン",
+          "text": "測量手レンが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": true,
+      "header": null,
+      "place": "",
+      "speaker": "記録係",
+      "paragraphs": [
+        [
+          {
+            "text": "測量手レンは壁龕の砂岩層の風化深度を確かめる。18。見込みの8とは違っていた。"
+          }
+        ],
+        [
+          {
+            "text": "違和感は確かめられ、事実として残った。"
+          }
+        ]
+      ],
+      "choiceGroups": []
+    }
+  ]
+}

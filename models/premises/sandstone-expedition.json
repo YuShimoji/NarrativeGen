@@ -1,0 +1,106 @@
+{
+  "title": "砂岩の峡谷と風化層",
+  "environment": {
+    "humidity": 0.2,
+    "dust_haze": true,
+    "weather_note": "乾いた砂風"
+  },
+  "paraphraseLexicon": {
+    "air_feel": [
+      { "text": "乾いた砂風が視界をかすめる", "match": { "humidity": 0.2 }, "weight": 2 },
+      "重たい霧が谷底に沈んでいる"
+    ],
+    "strata_surface": [
+      "風化した砂岩の縞模様が剥き出しになっている",
+      "赤茶けた地層の割れ目が日差しを受けている"
+    ]
+  },
+  "conversationTemplates": [
+    {
+      "id": "dust_haze_note",
+      "trigger": {
+        "sessionConditions": [
+          { "type": "variable", "key": "場所", "op": "==", "value": "砂岩の壁龕" }
+        ]
+      },
+      "text": "記録係のメモ: {@air_feel}。対象 [alcove_strata~] の輪郭が浮かぶ。",
+      "insertContext": "append",
+      "priority": 60,
+      "maxUses": 2
+    }
+  ],
+  "entities": {
+    "canyon_gauge": {
+      "id": "canyon_gauge",
+      "name": "峡谷の風速計",
+      "properties": {
+        "reading": { "key": "reading", "type": "number", "defaultValue": 14 }
+      },
+      "description": "砂塵に晒された観測装置"
+    },
+    "alcove_strata": {
+      "id": "alcove_strata",
+      "name": "壁龕の砂岩層",
+      "properties": {
+        "erosion": { "key": "erosion", "type": "number", "defaultValue": 18 }
+      },
+      "description": "風蝕で層理が露出した赤色砂岩の窪み"
+    }
+  },
+  "characters": {
+    "surveyor_ren": {
+      "id": "surveyor_ren",
+      "name": "測量手レン",
+      "knowledgeProfiles": [
+        { "domain": "geology", "accuracy": 0.9, "tolerance": 0.15 }
+      ]
+    },
+    "scout_mina": {
+      "id": "scout_mina",
+      "name": "先遣員ミナ",
+      "knowledgeProfiles": [
+        { "domain": "geology", "accuracy": 0.65, "tolerance": 0.3 }
+      ]
+    }
+  },
+  "beliefs": [
+    { "character": "surveyor_ren", "entity": "canyon_gauge", "domain": "geology", "expectations": { "reading": 6 } },
+    { "character": "scout_mina", "entity": "canyon_gauge", "domain": "geology", "expectations": { "reading": 11 } },
+    { "character": "surveyor_ren", "entity": "alcove_strata", "domain": "geology", "expectations": { "erosion": 8 } },
+    { "character": "scout_mina", "entity": "alcove_strata", "domain": "geology", "expectations": { "erosion": 15 } }
+  ],
+  "scene": {
+    "place": "峡谷の前哨デッキ",
+    "speaker": "案内役",
+    "present": ["surveyor_ren", "scout_mina"],
+    "focus": "canyon_gauge"
+  },
+  "stages": [
+    {
+      "id": "bridge",
+      "place": "峡谷の前哨デッキ",
+      "speaker": "案内役",
+      "present": ["surveyor_ren", "scout_mina"],
+      "focus": "canyon_gauge",
+      "continueOn": ["verified"],
+      "transitionText": "{@air_feel}。前哨デッキでの確認を終え、一行は崖下の壁龕へ向かった。"
+    },
+    {
+      "id": "alcove",
+      "place": "砂岩の壁龕",
+      "speaker": "記録係",
+      "present": ["surveyor_ren", "scout_mina"],
+      "focus": "alcove_strata"
+    }
+  ],
+  "wording": {
+    "propertyNames": {
+      "reading": "風速値",
+      "erosion": "風化深度"
+    }
+  },
+  "intent": {
+    "include": ["verified"],
+    "ending": "verified"
+  }
+}

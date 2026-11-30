@@ -1,7 +1,9 @@
 import type { KnowledgeProfile } from './anomaly-detector.js'
 import type { CharacterDef } from './character-knowledge.js'
 import { findKnowledgeProfile, perceiveEntity } from './character-knowledge.js'
-import type { Choice, Condition, Effect, EntityDef, Model, NodeDef } from './types.js'
+import type { ConversationTemplate } from './conversation-templates.js'
+import type { PropertyAwareLexicon } from './paraphrase.js'
+import type { Choice, Condition, Effect, EntityDef, FlagState, Model, NodeDef, PropertyDef, VariableState } from './types.js'
 
 /**
  * SP-PREMISE-001 prototype: build a story from a few premises.
@@ -31,6 +33,24 @@ export interface PremiseWording {
   patterns?: Partial<Record<PatternId, string>>
 }
 
+export interface PremiseStage {
+  id: string
+  place?: string
+  speaker?: string
+  /** character ids present in this stage */
+  present: string[]
+  /** the entity in front of them in this stage */
+  focus: string
+  intent?: StoryIntent
+  wording?: PremiseWording
+  /** environment flags/variables applied upon entering this stage */
+  environment?: Record<string, string | number | boolean>
+  /** which endings of this stage continue to the next stage (default: ['verified', 'faded']) */
+  continueOn?: StoryEnding[]
+  /** choice label for advancing to the next stage */
+  transitionText?: string
+}
+
 export interface StoryPremise {
   title?: string
   entities: Record<string, EntityDef>
@@ -45,6 +65,14 @@ export interface StoryPremise {
   /** what the author wants the story to contain; the generator picks the most probable unfolding that has it */
   intent?: StoryIntent
   wording?: PremiseWording
+  /** initial environment flags/variables (also projected onto world_env entity) */
+  environment?: Record<string, string | number | boolean>
+  /** explicit paraphrase lexicon embedded into the generated model */
+  paraphraseLexicon?: PropertyAwareLexicon
+  /** conversation templates embedded into the generated model */
+  conversationTemplates?: ConversationTemplate[]
+  /** multi-stage world chain; when omitted, single-scene generation runs identically to legacy */
+  stages?: PremiseStage[]
 }
 
 /** kinds of events an unfolding can contain */
@@ -341,15 +369,23 @@ function blend(items: Array<{ weight: number; value: number }>): number {
   return items.reduce((sum, i) => sum + i.value, 0) / items.length
 }
 
+interface StagePrefixOptions {
+  stageId: string
+  place?: string
+  speakerOverride?: string
+}
+
 /**
  * The expectations people can hold. A person's own comes straight from the premise.
  * After hearing others, the expected value and the tolerance are blended with theirs,
  * weighted by accuracy. Whether the person notices is always asked of the engine.
  */
-function createWorld(premise: StoryPremise, people: Participant[]): World {
+function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: StagePrefixOptions): World {
   const focus = premise.scene.focus
   const byId = new Map(people.map((p) => [p.id, p]))
   const cache = new Map<string, Map<string, View | null>>(people.map((p) => [p.id, new Map()]))
+  const eventPrefix = stageOpts ? `${stageOpts.stageId}__` : ''
+  const domainSeg = stageOpts ? `+${stageOpts.stageId}` : ''
 
   function build(p: Participant, sources: string[]): View | null {
     const key = keyOf(sources)
@@ -377,7 +413,7 @@ function createWorld(premise: StoryPremise, people: Participant[]): World {
         expectations[k] = round(blend(known.map((m) => ({ weight: m.accuracy, value: m.belief!.expectations[k] }))), 6)
       }
       tolerance = round(blend(judges.map((m) => ({ weight: m.accuracy, value: m.profile!.tolerance }))), 6)
-      domain = `${(p.belief ?? holders[0].belief!).domain}+${key}`
+      domain = `${(p.belief ?? holders[0].belief!).domain}${domainSeg}+${key}`
       character = { id: p.id, name: p.name, knowledgeProfiles: [{ domain, accuracy: p.accuracy, tolerance }] }
     }
 
@@ -407,7 +443,7 @@ function createWorld(premise: StoryPremise, people: Participant[]): World {
       if (own !== undefined) fact.ownExpected = own
       if (p.profile) fact.ownTolerance = p.profile.tolerance
     }
-    return { key, sources, domain, expectations, tolerance, eventId: `notice_${p.id}${sources.length ? `_heard_${sources.join('_')}` : ''}`, fact }
+    return { key, sources, domain, expectations, tolerance, eventId: `${eventPrefix}notice_${p.id}${sources.length ? `_heard_${sources.join('_')}` : ''}`, fact }
   }
 
   function viewAt(person: string, key: string): View | null {
@@ -649,21 +685,57 @@ function fill(pattern: string, values: Record<string, string>): string {
   return pattern.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? values[key] : whole))
 }
 
-/**
- * Build a story from premises. Deterministic: the same premise and options
- * always give the same model and derivation.
- */
-export function generateStory(premise: StoryPremise, options: GenerateStoryOptions = {}): GeneratedStory {
+function applyEnvironmentToModel(
+  model: Model,
+  initialEnv: Record<string, string | number | boolean>,
+  allEnvKeys: Record<string, string | number | boolean>,
+): void {
+  const entries = Object.entries(initialEnv)
+  const allEntries = Object.entries(allEnvKeys)
+  if (entries.length === 0 && allEntries.length === 0) return
+
+  const flags: FlagState = { ...(model.flags ?? {}) }
+  const variables: VariableState = { ...(model.variables ?? {}) }
+  for (const [k, v] of entries) {
+    if (typeof v === 'boolean') flags[k] = v
+    else variables[k] = v
+  }
+  model.flags = flags
+  model.variables = variables
+
+  const envProps: Record<string, PropertyDef> = { ...(model.entities?.world_env?.properties ?? {}) }
+  for (const [k, v] of allEntries) {
+    const val = Object.prototype.hasOwnProperty.call(initialEnv, k) ? initialEnv[k] : v
+    const type: PropertyDef['type'] = typeof val === 'boolean' ? 'boolean' : typeof val === 'number' ? 'number' : 'string'
+    envProps[k] = { key: k, type, defaultValue: val }
+  }
+  model.entities = {
+    ...(model.entities ?? {}),
+    world_env: {
+      ...(model.entities?.world_env ?? {}),
+      id: 'world_env',
+      name: model.entities?.world_env?.name ?? '環境',
+      properties: envProps,
+    },
+  }
+}
+
+function generateSingleStage(
+  premise: StoryPremise,
+  options: GenerateStoryOptions = {},
+  stageOpts?: StagePrefixOptions,
+): GeneratedStory {
   const alternatives = options.alternatives ?? 2
   const minProbability = options.minProbability ?? 0.1
   const maxStates = options.maxStates ?? 200000
   const warnings: string[] = []
   const focus = premise.scene.focus
   const patterns = { ...DEFAULT_PATTERNS, ...(premise.wording?.patterns ?? {}) }
+  const prefix = stageOpts ? `${stageOpts.stageId}__` : ''
 
   const people = collectParticipants(premise, warnings)
   const focusName = premise.entities[focus].name
-  const world = createWorld(premise, people)
+  const world = createWorld(premise, people, stageOpts)
   const perceptions: PerceptionFact[] = []
   for (const p of people) {
     const own = world.view(p.id, [])
@@ -797,7 +869,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
   const nodes: Record<string, NodeDef> = {}
   const nodeIds = new Map<string, string>()
   const scenes: Record<string, SceneDerivation> = {}
-  const choiceIdOf = (a: StoryAction) => a.key.replace(/[:>]/g, '_')
+  const choiceIdOf = (a: StoryAction) => `${prefix}${a.key.replace(/[:>]/g, '_')}`
   const pending: Array<{ id: string; state: State; onMain: boolean }> = []
 
   /** values for the sentence patterns; `s` is the state the action arrives at */
@@ -843,11 +915,15 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     const key = `${stateKey(s, people)}#${arriving?.key ?? 'start'}`
     const existing = nodeIds.get(key)
     if (existing) return existing
-    const id = arriving ? `s${nodeIds.size}_${arriving.kind}_${arriving.actor}${arriving.target ? `_${arriving.target}` : ''}` : 'start'
+    const rawId = arriving ? `s${nodeIds.size}_${arriving.kind}_${arriving.actor}${arriving.target ? `_${arriving.target}` : ''}` : 'start'
+    const id = `${prefix}${rawId}`
     nodeIds.set(key, id)
     nodes[id] = { id, text: arrivalText(arriving, s) }
-    if (premise.wording?.inquiry) {
-      nodes[id].speaker = `${premise.wording.inquiry.place}｜${arriving ? name(arriving.actor) : focusName}`
+    if (stageOpts?.speakerOverride) {
+      nodes[id].speaker = stageOpts.speakerOverride
+    } else if (premise.wording?.inquiry || stageOpts?.place) {
+      const placeLabel = stageOpts?.place ?? premise.wording?.inquiry?.place ?? stageOpts?.stageId ?? ''
+      nodes[id].speaker = `${placeLabel}｜${arriving ? name(arriving.actor) : focusName}`
     }
     pending.push({ id, state: s, onMain })
     return id
@@ -878,7 +954,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     if (a.kind === 'ask') {
       return [{
         type: 'createEvent',
-        id: `ask_${a.actor}_${a.target}`,
+        id: `${prefix}ask_${a.actor}_${a.target}`,
         name: `${name(a.actor)}が${name(a.target!)}に尋ねた`,
         properties: {
           asker: { defaultValue: a.actor },
@@ -893,7 +969,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     if (a.kind === 'tell') {
       return [{
         type: 'createEvent',
-        id: `tell_${a.actor}_${a.target}`,
+        id: `${prefix}tell_${a.actor}_${a.target}`,
         name: `${name(a.actor)}が${name(a.target!)}に話した`,
         properties: {
           speaker: { defaultValue: a.actor },
@@ -907,7 +983,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     if (a.kind === 'verify') {
       return [{
         type: 'createEvent',
-        id: `verify_${a.actor}`,
+        id: `${prefix}verify_${a.actor}`,
         name: `${name(a.actor)}が確かめた`,
         properties: {
           observer: { defaultValue: a.actor },
@@ -919,7 +995,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     }
     return [{
       type: 'createEvent',
-      id: `letgo_${a.actor}${held.sources.length ? `_heard_${held.sources.join('_')}` : ''}`,
+      id: `${prefix}letgo_${a.actor}${held.sources.length ? `_heard_${held.sources.join('_')}` : ''}`,
       name: `${name(a.actor)}がそのままにした`,
       properties: { observer: { defaultValue: a.actor }, source_entity: { defaultValue: focus } },
     }]
@@ -994,7 +1070,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
   const knowledgeRules: Model['knowledgeRules'] = {}
   for (const p of people) {
     if (!p.belief) continue
-    knowledgeRules[`belief_${p.id}_${focus}`] = {
+    knowledgeRules[`belief_${prefix}${p.id}_${focus}`] = {
       character: p.belief.character,
       entity: p.belief.entity,
       domain: p.belief.domain,
@@ -1010,7 +1086,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
 
   const model: Model = {
     modelType: 'adventure-playthrough',
-    startNode: 'start',
+    startNode: `${prefix}start`,
     flags: {},
     resources: {},
     variables: premise.wording?.inquiry ? {
@@ -1020,6 +1096,18 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     characters,
     knowledgeRules,
     nodes,
+  }
+
+  if (!stageOpts) {
+    if (premise.environment) {
+      applyEnvironmentToModel(model, premise.environment, premise.environment)
+    }
+    if (premise.paraphraseLexicon) {
+      model.paraphraseLexicon = premise.paraphraseLexicon
+    }
+    if (premise.conversationTemplates) {
+      model.conversationTemplates = premise.conversationTemplates
+    }
   }
 
   const derivation: StoryDerivation = {
@@ -1036,6 +1124,172 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       .map((ending) => ({ ending, probability: round(shares[ending]) }))
       .filter((e) => shares[e.ending] > 0),
     statesExplored: space.memo.size,
+    truncated,
+    nodeCount: Object.keys(nodes).length,
+    warnings,
+  }
+
+  return { model, derivation }
+}
+
+/**
+ * Build a story from premises. Deterministic: the same premise and options
+ * always give the same model and derivation.
+ */
+export function generateStory(premise: StoryPremise, options: GenerateStoryOptions = {}): GeneratedStory {
+  if (!premise.stages?.length) {
+    return generateSingleStage(premise, options)
+  }
+
+  const stages = premise.stages
+  const nodes: Record<string, NodeDef> = {}
+  const scenes: Record<string, SceneDerivation> = {}
+  const knowledgeRules: NonNullable<Model['knowledgeRules']> = {}
+  const characters: Record<string, CharacterDef> = Object.fromEntries(
+    Object.entries(premise.characters).map(([id, c]) => [id, { ...c, knowledgeProfiles: [...c.knowledgeProfiles] }]),
+  )
+  const perceptions: PerceptionFact[] = []
+  const warnings: string[] = []
+  const mainLine: StoryStep[] = []
+  let statesExplored = 0
+  let truncated = false
+  let mainLineProbability = 1
+  const stageNodeIds: string[][] = []
+  const stageResults: GeneratedStory[] = []
+
+  const allEnvKeys: Record<string, string | number | boolean> = { ...(premise.environment ?? {}) }
+  for (const stage of stages) {
+    if (stage.environment) {
+      Object.assign(allEnvKeys, stage.environment)
+    }
+  }
+
+  for (let i = 0; i < stages.length; i++) {
+    const stage = stages[i]
+    const stageWording: PremiseWording | undefined = premise.wording || stage.wording
+      ? {
+          ...(premise.wording?.inquiry || stage.wording?.inquiry ? { inquiry: stage.wording?.inquiry ?? premise.wording?.inquiry } : {}),
+          propertyNames: { ...(premise.wording?.propertyNames ?? {}), ...(stage.wording?.propertyNames ?? {}) },
+          patterns: { ...(premise.wording?.patterns ?? {}), ...(stage.wording?.patterns ?? {}) },
+        }
+      : undefined
+    const stagePremise: StoryPremise = {
+      title: premise.title,
+      entities: premise.entities,
+      characters: premise.characters,
+      beliefs: premise.beliefs,
+      scene: { present: stage.present, focus: stage.focus },
+      intent: stage.intent ?? (stages.length === 1 ? premise.intent : undefined),
+      wording: stageWording,
+    }
+    const res = generateSingleStage(stagePremise, options, {
+      stageId: stage.id,
+      place: stage.place,
+      speakerOverride: stage.speaker,
+    })
+    stageResults.push(res)
+    const ids = Object.keys(res.model.nodes)
+    stageNodeIds.push(ids)
+    Object.assign(nodes, res.model.nodes)
+    Object.assign(scenes, res.derivation.scenes)
+    Object.assign(knowledgeRules, res.model.knowledgeRules ?? {})
+    for (const [cid, cdef] of Object.entries(res.model.characters ?? {})) {
+      const target = characters[cid]
+      const seenDomains = new Set(target.knowledgeProfiles.map((kp) => kp.domain))
+      for (const kp of cdef.knowledgeProfiles) {
+        if (!seenDomains.has(kp.domain)) {
+          seenDomains.add(kp.domain)
+          target.knowledgeProfiles.push(kp)
+        }
+      }
+    }
+    perceptions.push(...res.derivation.perceptions)
+    warnings.push(...res.derivation.warnings)
+    mainLine.push(...res.derivation.mainLine)
+    statesExplored += res.derivation.statesExplored
+    truncated = truncated || res.derivation.truncated
+    mainLineProbability = round(mainLineProbability * res.derivation.mainLineProbability, 6)
+  }
+
+  for (let i = 0; i < stages.length - 1; i++) {
+    const stage = stages[i]
+    const nextStage = stages[i + 1]
+    const continueOn = new Set<StoryEnding>(stage.continueOn ?? ['verified', 'faded'])
+    const nextStartId = `${nextStage.id}__start`
+    const goId = `go_${nextStage.id}`
+    const goText = stage.transitionText ?? (nextStage.place ? `${nextStage.place}へ向かう` : '次の調査へ進む')
+    const effects: Effect[] = []
+    if (nextStage.place) {
+      effects.push({ type: 'setVariable', key: '場所', value: nextStage.place })
+    }
+    for (const [ek, ev] of Object.entries(nextStage.environment ?? {})) {
+      effects.push(typeof ev === 'boolean' ? { type: 'setFlag', key: ek, value: ev } : { type: 'setVariable', key: ek, value: ev })
+    }
+    for (const nodeId of stageNodeIds[i]) {
+      const node = nodes[nodeId]
+      const sceneDeriv = scenes[nodeId]
+      if (!node.choices?.length && sceneDeriv?.ending && continueOn.has(sceneDeriv.ending)) {
+        node.choices = [{
+          id: goId,
+          text: goText,
+          target: nextStartId,
+          ...(effects.length ? { effects } : {}),
+        }]
+        delete sceneDeriv.ending
+        sceneDeriv.choices[`go:${nextStage.id}`] = goId
+      }
+    }
+  }
+
+  const lastResult = stageResults[stageResults.length - 1]
+  const firstStage = stages[0]
+  const initialVars: VariableState = premise.wording?.inquiry
+    ? {
+        表示形式: '聞き込み',
+        地域: premise.wording.inquiry.region,
+        依頼名: premise.title ?? firstStage.focus,
+        依頼: premise.wording.inquiry.goal,
+      }
+    : {}
+  if (firstStage.place) initialVars['場所'] = firstStage.place
+
+  const model: Model = {
+    modelType: 'adventure-playthrough',
+    startNode: `${firstStage.id}__start`,
+    flags: {},
+    resources: {},
+    variables: initialVars,
+    entities: premise.entities,
+    characters,
+    knowledgeRules,
+    nodes,
+  }
+
+  const initialEnv: Record<string, string | number | boolean> = {
+    ...(premise.environment ?? {}),
+    ...(firstStage.environment ?? {}),
+  }
+  applyEnvironmentToModel(model, initialEnv, allEnvKeys)
+
+  if (premise.paraphraseLexicon) {
+    model.paraphraseLexicon = premise.paraphraseLexicon
+  }
+  if (premise.conversationTemplates) {
+    model.conversationTemplates = premise.conversationTemplates
+  }
+
+  const derivation: StoryDerivation = {
+    title: premise.title ?? firstStage.focus,
+    focus: firstStage.focus,
+    perceptions,
+    mainLine,
+    scenes,
+    ending: lastResult.derivation.ending,
+    mainLineProbability,
+    ...(premise.intent ? { intent: premise.intent } : {}),
+    intentShare: lastResult.derivation.intentShare,
+    endings: lastResult.derivation.endings,
+    statesExplored,
     truncated,
     nodeCount: Object.keys(nodes).length,
     warnings,
