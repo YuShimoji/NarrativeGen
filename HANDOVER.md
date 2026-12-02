@@ -31,20 +31,20 @@ WritingPageで書いた本文・話者・分岐をStudioで試遊し、原稿に
 | 工程と担当 | 現在地 | 操作・確認 |
 |---|---|---|
 | 画面と原稿受け渡しの契約 / NarrativeGen | [SP-SCREEN-001](docs/specs/screen-frame.md) v1のTS・C#基準と[SP-WP-001](docs/specs/writingpage-io-contract.md) 0.3。Studioから取り込み・既存物語への非破壊反映・書き出しができる | 物語の一覧にあるWritingPageの操作を使う。新規取り込みに加え「WritingPageの原稿を今の物語へ反映…」は`conditions`/`effects`/`properties`/`knowledgeProfiles`と条件付き語彙を保ったまま本文・話者・Wiki表現層を更新する。エラー時は編集中のモデルを保持する |
-| Editorでの再生 / UnityChatNovelGame | [Editor試遊](https://github.com/YuShimoji/UnityChatNovelGame/blob/main/docs/HANDOFF.md#narrativegenの試遊)のSDK `43dc307`で「藍布の耳」を6選択で結末まで確認 | StudioとGameビューで場所・話者・段落・選択肢・手帳3件・結末を照合。配布Playerへの組み込みは別工程 |
+| Editor・配布Playerでの再生 / UnityChatNovelGame | [Editor試遊・Player](https://github.com/YuShimoji/UnityChatNovelGame/blob/adventure-reader/docs/HANDOFF.md)の`adventure-reader@9da5f2c`（SDK `f5a5ef5`）で `TitleScene` / `AdventureReader`・`AdventurePlayback` が完了モデルと Wave 3B 前提JSONの両対応。Unity 6000.4.9f1 EditMode 92/92・PlayMode 16/16（`blue-selvedge` 6選択＋場所・話者・手帳3件・依頼完了、仮検証4人 Wave 3B 前提 `wave3b-sample-premise.json` の結末到達）、Windows x64 `Adventure.exe`（エラー0）を確認 | 作品一覧から「藍布の耳」「【仮検証】分銅の噂（4人・伝達力学）」を再生（`Adventure.exe` 対話実機目視は別途） |
 | 原稿入出力とReader / WritingPage | 「構造 → ドキュメント → 入出力」で原稿を読み込み・書き出しできる。コマンドパレットから再生記録をReaderに開ける | StudioとWritingPageで受付の3場面を往復し、保存・再読込後も本文・話者・分岐・ルビが一致。Studioで2経路を結末まで再生。Readerで「藍布の耳」の場所・左右の吹き出し・手帳3件・結末と、執筆画面への復帰を確認 |
 
 画面比較には [藍布の耳のモデル](models/examples/blue-selvedge.json) と [固定の選択経路・期待フレーム](packages/tests/NarrativeGen.Tests/ScreenFrames/blue-selvedge.json) を使う。原稿の往復には [受付の分岐サンプル](docs/samples/writingpage/README.md) を使う。ゲームの進行・条件の正本はNarrativeGenのモデルJSONとランタイム。WritingPageは選んだ経路をReaderで表示し、ゲームの選択実行はStudio・Unityが受け持つ。
 
-## 次の焦点（Wave 3B 完了後）
+## 次の焦点（Wave 3C-1 完了後）
 
-12/03 に Wave 3B（TS エンジン＋Studio＋Unity C# SDK の4人以上近似探索および又聞き・嘘・聞き違い、TS/C# クロスエンジン一致）を完了・検証した。次の着手は Wave 3C（外部接続の実運用化）または時間経過力学 / `AUTHORING_GUIDE.md` 更新。
+12/03 に Wave 3B（TS・Studio・C# SDK）および Wave 3C-1（`UnityChatNovelGame` `adventure-reader@9da5f2c` への SDK `f5a5ef5` 追従＋配布 Player `AdventureReader` / `Adventure.exe` 組み込み）を完了・検証した。次の着手は **Wave 3C-2（VastCore）** または **Wave 3C-3（WritingPage）**、あるいは時間経過力学 / `AUTHORING_GUIDE.md` 更新。
 
 ## Residual work
 
 | 項目 | purpose / effect | requirements | state / owner | next move |
 |---|---|---|---|---|
-| 外部接続の実運用化（3C） | Unity 配布 Player・VastCore・WritingPage 往復の実運用 | 各接続先の受け入れ | next candidate / shared | user 指示で着手 |
+| 外部接続の実運用化（3C-2/3C-3） | 3C-1 完了済み。残る VastCore（本体非改変・隔離ブリッジ経由）・WritingPage 往復の実運用＋`Adventure.exe` 目視確認 | 各接続先の受け入れ | in progress（3C-1完了） / shared | 3C-2 VastCore または 3C-3 WritingPage を選定して着手 |
 | 前提生成・時間経過 / 複数物 | 1つの場の中での時間経過や複数物を扱う力学拡張 | 必要に応じた仕様策定 | proposed / shared | 必要に応じて別スライスで着手 |
 | 点検の打ち切り緩和 | 数値が複合する物語（`trading`・`writer_tutorial`）でも全体を点検できる | `setVariable` 等の複合状態対策 | partial（6/8解消） / assistant | 必要時に追加改善 |
 | `docs/AUTHORING_GUIDE.md`の更新 | 旧Web Tester中心の手順を Studio・7工程へ合わせる | なし（行為と式は採用済み） | proposed / assistant | 約32KBの文書の全面更新になるため、別の作業単位で書く |
