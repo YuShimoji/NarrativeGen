@@ -398,6 +398,8 @@ export type {
   PremiseStage,
   PremiseBelief,
   PremiseWording,
+  PremiseCommunication,
+  PremiseLieRule,
   PatternId,
   StageArchetype,
   EntityExpressionOverlay,

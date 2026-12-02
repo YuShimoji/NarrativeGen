@@ -121,6 +121,7 @@ Review sequence: three same-content direction mocks -> one-screen macro contract
 - **WritingPage integration** passed the 0.2 implementation gate on 2026-11-26. The [handoff](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続) tracks the remaining app entry points and Reader verification.
 - **Unity distribution** remains UPM-first. Local NuGet pack readiness is complete; public publishing remains outside assistant-owned implementation.
 - **Quality gates** should stay centered on spec integrity, model sync, compatibility, and regression evidence.
+- **Wave 3B premise scaling & communication mechanics** (TS engine + Studio UI) is implemented for 4+ people bounded search and `hearsay` / `lies` / `mishearing`; C# SDK (`PremiseStoryGenerator.cs`) formula parity and Wave 3C external integration follow next.
 
 ## Completed Foundations
 

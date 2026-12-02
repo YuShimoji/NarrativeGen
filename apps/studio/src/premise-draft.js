@@ -16,6 +16,7 @@ const titleField = document.getElementById('draft-title-field')
 const title = form.elements.namedItem('story-title')
 const intentField = document.getElementById('draft-intent')
 const worldField = document.getElementById('draft-world')
+const commField = document.getElementById('draft-comm')
 const enableWorld = document.getElementById('draft-enable-world')
 const intentEnding = document.getElementById('draft-intent-ending')
 const savePremise = document.getElementById('draft-save-premise')
@@ -110,6 +111,44 @@ function readSample(fields) {
   return premise
 }
 
+function optionalFinite(raw, integer = false) {
+  const trimmed = raw?.trim()
+  if (!trimmed) return undefined
+  const n = Number(trimmed)
+  if (!Number.isFinite(n)) return undefined
+  return integer ? Math.trunc(n) : n
+}
+
+function readCommunication(fields) {
+  const hearsayEnabled = Boolean(fields.get('comm-hearsay'))
+  const liesEnabled = Boolean(fields.get('comm-lies'))
+  const mishearingEnabled = Boolean(fields.get('comm-mishearing'))
+  if (!hearsayEnabled && !liesEnabled && !mishearingEnabled) return undefined
+  const comm = {}
+  if (hearsayEnabled) {
+    comm.hearsay = {
+      enabled: true,
+      decay: optionalFinite(fields.get('comm-hearsay-decay')) ?? 0.5,
+      maxHops: optionalFinite(fields.get('comm-hearsay-hops'), true) ?? 2,
+    }
+  }
+  if (liesEnabled) {
+    comm.lies = {
+      enabled: true,
+      defaultMode: fields.get('comm-lies-mode') || 'none',
+      defaultTendency: optionalFinite(fields.get('comm-lies-tendency')) ?? 0.5,
+    }
+  }
+  if (mishearingEnabled) {
+    comm.mishearing = {
+      enabled: true,
+      rate: optionalFinite(fields.get('comm-mishearing-rate')) ?? 0.5,
+      shiftFactor: optionalFinite(fields.get('comm-mishearing-shift')) ?? 0.25,
+    }
+  }
+  return comm
+}
+
 function readCustom(fields) {
   const thing = readText(fields, 'thing-name', '物の名前')
   const property = readText(fields, 'property-name', '性質の名前')
@@ -133,6 +172,7 @@ function readCustom(fields) {
     thing, property, actual: Number(fields.get('actual')), people,
     include: fields.getAll('intent-beat'),
     ending: fields.get('intent-ending'),
+    communication: readCommunication(fields),
   }
   if (!enableWorld.checked) return makePremise(baseArgs)
   const rawNextActual = fields.get('next-actual')?.trim()
@@ -294,6 +334,7 @@ function endingsHtml(result, reference) {
     label: endingLabel(ending), before: before.get(ending), after: after.get(ending),
   }))
   return `<h3 id="draft-endings">結末の割合</h3>
+    ${derivation.searchMode === 'bounded' ? '<p class="sub">探索方式: 近似（ビーム探索＋加重ロールアウト）</p>' : ''}
     ${derivation.truncated ? '<p class="sub">試算は上限までに調べた範囲の割合です。</p>' : ''}
     ${shareChart(rows, 'draft-endings', '結末の数値を見る', label, reference?.label)}`
 }
@@ -357,6 +398,7 @@ function setMode(mode) {
   title.disabled = !custom
   intentField.hidden = !custom
   worldField.hidden = !custom
+  commField.hidden = !custom
   savePremise.hidden = !custom
   newPremise.hidden = custom
   addPerson.hidden = !custom
@@ -398,6 +440,19 @@ function resetWorldFields() {
   worldField.open = false
 }
 
+function resetCommFields() {
+  form.elements.namedItem('comm-hearsay').checked = false
+  form.elements.namedItem('comm-hearsay-decay').value = '0.5'
+  form.elements.namedItem('comm-hearsay-hops').value = '2'
+  form.elements.namedItem('comm-lies').checked = false
+  form.elements.namedItem('comm-lies-mode').value = 'conceal'
+  form.elements.namedItem('comm-lies-tendency').value = '0.5'
+  form.elements.namedItem('comm-mishearing').checked = false
+  form.elements.namedItem('comm-mishearing-rate').value = '0.5'
+  form.elements.namedItem('comm-mishearing-shift').value = '0.25'
+  commField.open = false
+}
+
 function showCustom() {
   setMode('custom')
   document.getElementById('draft-sample').textContent = '自分の前提'
@@ -410,6 +465,7 @@ function showCustom() {
   intentEnding.value = ''
   intentField.open = false
   resetWorldFields()
+  resetCommFields()
   personFields.replaceChildren()
   nextPerson = 0
   appendPerson()
@@ -463,6 +519,25 @@ premiseFile.addEventListener('change', async () => {
       form.elements.namedItem('stage2-archetype').value = fields.world.nextArchetype
       form.elements.namedItem('continue-on').value = fields.world.continueOn
       syncWorldVisibility()
+    }
+    if (fields.communication) {
+      const c = fields.communication
+      commField.open = true
+      if (c.hearsay?.enabled) {
+        form.elements.namedItem('comm-hearsay').checked = true
+        if (c.hearsay.decay !== undefined) form.elements.namedItem('comm-hearsay-decay').value = String(c.hearsay.decay)
+        if (c.hearsay.maxHops !== undefined) form.elements.namedItem('comm-hearsay-hops').value = String(c.hearsay.maxHops)
+      }
+      if (c.lies?.enabled) {
+        form.elements.namedItem('comm-lies').checked = true
+        if (c.lies.defaultMode !== undefined) form.elements.namedItem('comm-lies-mode').value = c.lies.defaultMode
+        if (c.lies.defaultTendency !== undefined) form.elements.namedItem('comm-lies-tendency').value = String(c.lies.defaultTendency)
+      }
+      if (c.mishearing?.enabled) {
+        form.elements.namedItem('comm-mishearing').checked = true
+        if (c.mishearing.rate !== undefined) form.elements.namedItem('comm-mishearing-rate').value = String(c.mishearing.rate)
+        if (c.mishearing.shiftFactor !== undefined) form.elements.namedItem('comm-mishearing-shift').value = String(c.mishearing.shiftFactor)
+      }
     }
     status.textContent = '前提を開きました。内容を確認して試算できます。'
   } catch (error) {

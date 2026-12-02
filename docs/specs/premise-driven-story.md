@@ -200,14 +200,17 @@ assistantが置いた次の決めを、2026-11-23にuserがチャットで「採
 | 人物の知識の強さと、食い違う情報を受けた時の扱い | Ryanほか「Toward Characters Who Observe, Tell, Misremember, and Lie」AIIDE 2015（[論文PDF](https://cdn.aaai.org/ojs/12825/12825-52-16341-1-2-20201228.pdf)） | 観察・伝達を別の出来事として記録し、誰から聞いたかを残す。聞いた話による見込みの更新は、知識の正確さで重み付けして混ぜる簡略な形で入れた（4.3節。証拠の強さの比較は使っていない） |
 | シミュレーションの出力からどう物語を選ぶか | Kreminskiほか「Felt: A Simple Story Sifter」ICIDS 2019（[本文](https://mkremins.github.io/publications/Felt_SimpleStorySifter)） | 生の出来事列はそのままでは物語にならないため、作者の意図に合う展開を選ぶ段（2.4）を足した。最初の試作は最尤の行為を毎回選び、2手で終わった |
 
-## 6. 既知の限界と 2026-11-30 の拡張
+## 6. 既知の限界と 2026-11-30〜2026-12-02 の拡張
 
 - 2026-11-30 の拡張で、複数場面の連鎖（`stages` 配列と `continueOn: ["verified" | "faded" | "nothing"]`）、世界状態の平坦な環境定義（`environment` → `world_env` エンティティ＋初期フラグ/変数）、`paraphraseLexicon`（`{@slot}` / `{@slot@entityId}`）による状態一致＋反復回避選択、`[entity~]` 初回/再訪描写追跡、`conversationTemplates` の前提取り込み、骨格と表現の二層分離 A1（`StoryExpressionLayer` / `extractExpressionLayer` / `applyExpressionLayerToPremise` / `regenerateWithExpression`）、場面アーキタイプ選択 A2（`archetype: 'anomaly' | 'hazard' | 'exchange' | 'inquiry'`）を TS 版・Unity C# SDK（`PremiseStoryGenerator`）の両方に実装し、`sandstone-expedition` と `canyon-traverse-survey` で `ScreenFrame` の一致を確認した。
-- 既存の単一場前提（`stages` 省略時）の生成結果は従来とバイト単位で同一に保つ。
-- 1 つの場の中では、確かめた時点で次の段階へ進む（又聞き・嘘・聞き違い・時間経過は未導入）。
-- 見本（3人）で調べる状態は約4.4万、組む時間はNodeで0.7〜0.8秒。人物が4人以上になると状態が大きく増える（上限20万で打ち切り）。
+- 2026-12-02 の Wave 3B 拡張（TS エンジン＋Studio。Unity C# SDK `PremiseStoryGenerator.cs` との式同期は後続スライスで対応予定）:
+  - **4人以上スケール対策（3B-1）**: 登場人物が3人以下かつ状態数上限内では厳密DP探索（`searchMode: 'exact'`、従来とバイト単位で同一）を保ち、4人以上または厳密探索の上限到達時は決定論的な近似探索（`searchMode: 'bounded'`、既定 `beamWidth: 48` のビーム探索＋`rollouts: 500` の加重ロールアウト＋状態表現圧縮）へ自動切替する。
+  - **又聞き・嘘・聞き違い（3B-2）**: `StoryPremise.communication`（`hearsay`・`lies`・`mishearing`、省略時無効）を追加した。`hearsay` は既知の伝言を最大ホップ数（`maxHops`、既定2）までホップ減衰（`decay`、既定0.5）付きで伝え、`relayed` ビートを記録する。`lies` は人物別 `rules[]` と人物非依存の状況依存 `defaultMode`（`'none' | 'conceal' | 'exaggerate'`）による `lie` 行為と `lied` ビートを追加する。`mishearing` は聞き手の `(1 - accuracy)` に比例して内容の聞き違い（`misheard` ビート）を起こす。いずれも実行時モデルへコンパイルされ、既存の `perceiveEntity`・`createEvent`・派生 `knowledgeProfiles` で動く。
+- 既存の単一場前提（`stages` および `communication` 省略時）の生成結果は従来とバイト単位で同一に保つ。
+- 1 つの場の中では、確かめた時点で次の段階へ進む（時間経過の力学は未導入）。
+- 見本（3人）で調べる状態は約4.4万、組む時間はNodeで0.7〜0.8秒。4人以上では `bounded` モードにより 8人構成でも Node で1秒未満に収まる。
 - 生成物をStudioで直すと、前提からの再生成と食い違う（試験`keeps the committed generated story in step`が検知する）。直して育てる物語は`models/examples/`へ写す（2026-11-22 user採用）。
-- Studioの[前提入力ラフ](../../apps/studio/premise-draft.html)では、従来の単一場に加えて折りたたみの拡張欄で環境（`environment`）・語彙スロット（`paraphraseLexicon`）・第2段階（`stages`）を試算して Studio へ引き継げる。
+- Studioの[前提入力](../../apps/studio/premise-draft.html)では、従来の単一場に加えて折りたたみの拡張欄で環境（`environment`）・語彙スロット（`paraphraseLexicon`）・第2段階（`stages`）・伝達力学（`communication`）を試算して Studio へ引き継げる。
 - 道筋1本の蓋然は、同じ出来事でも順番違いを別に数えるため小さい値になる。展開の起こりやすさは結末の割合と意図を満たす割合で読む。
 
 ## 7. 受入の軸

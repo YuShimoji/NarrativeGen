@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { generateStory } from '@narrativegen/engine-ts/browser'
 import * as edit from '../src/edit.js'
 import { makeMultiPremise, makePremise, readPremiseFile } from '../src/premise-form.js'
 
@@ -337,4 +338,72 @@ test('timeWindow, modifyVariable, renameEntityProperty, and per-person nextExpec
   assert.equal(parsedStaged.people[0].nextExpected, 50)
   assert.equal(parsedStaged.people[1].nextExpected, undefined)
   assert.deepEqual(makeMultiPremise({ ...parsedStaged, ...parsedStaged.world }), staged)
+})
+
+test('Wave 3B: communication round-trip and 4-person bounded story generation', () => {
+  const comm = {
+    hearsay: { enabled: true, decay: 0.4, maxHops: 2 },
+    lies: { enabled: true, defaultMode: 'conceal', defaultTendency: 0.5 },
+    mishearing: { enabled: true, rate: 0.4, shiftFactor: 0.2 },
+  }
+  const single = makePremise({
+    title: 'CommSingle',
+    thing: '壺',
+    property: '重さ',
+    actual: 120,
+    people: [
+      { id: 'person_1', name: 'P1', domain: 'craft', accuracy: 0.85, tolerance: 0.1, expected: 100 },
+      { id: 'person_2', name: 'P2', domain: 'craft', accuracy: 0.7, tolerance: 0.15, expected: 100 },
+    ],
+    include: ['relayed', 'lied', 'misheard'],
+    communication: comm,
+  })
+  const parsedSingle = readPremiseFile(single)
+  assert.deepEqual(parsedSingle.communication, comm)
+  assert.deepEqual(makePremise(parsedSingle), single)
+
+  const multi = makeMultiPremise({
+    title: 'CommMulti',
+    thing: '壺',
+    property: '重さ',
+    actual: 120,
+    people: [
+      { id: 'person_1', name: 'P1', domain: 'craft', accuracy: 0.85, tolerance: 0.1, expected: 100 },
+      { id: 'person_2', name: 'P2', domain: 'craft', accuracy: 0.7, tolerance: 0.15, expected: 100 },
+    ],
+    communication: comm,
+    nextThing: '蓋',
+    nextActual: 15,
+  })
+  const parsedMulti = readPremiseFile(multi)
+  assert.deepEqual(parsedMulti.communication, comm)
+  assert.deepEqual(makeMultiPremise({ ...parsedMulti, ...parsedMulti.world }), multi)
+
+  const disabled = makePremise({
+    title: 'NoComm',
+    thing: '箱',
+    property: '幅',
+    actual: 30,
+    people: [{ id: 'person_1', name: 'P1', domain: 'd', accuracy: 0.9, tolerance: 0.1, expected: 20 }],
+    communication: { hearsay: { enabled: false }, lies: { enabled: false }, mishearing: { enabled: false } },
+  })
+  assert.equal('communication' in disabled, false)
+
+  const fourPeople = makePremise({
+    title: 'FourBounded',
+    thing: '鐘',
+    property: '重さ',
+    actual: 200,
+    people: [
+      { id: 'person_1', name: 'P1', domain: 'd', accuracy: 0.9, tolerance: 0.05, expected: 100 },
+      { id: 'person_2', name: 'P2', domain: 'd', accuracy: 0.8, tolerance: 0.1, expected: 100 },
+      { id: 'person_3', name: 'P3', domain: 'd', accuracy: 0.7, tolerance: 0.15, expected: 100 },
+      { id: 'person_4', name: 'P4', domain: 'd', accuracy: 0.6, tolerance: 0.2, expected: 100 },
+    ],
+    communication: comm,
+  })
+  const { derivation, model } = generateStory(fourPeople)
+  assert.equal(derivation.searchMode, 'bounded')
+  assert.ok(derivation.endings.length > 0)
+  assert.ok(model.nodes[model.startNode])
 })

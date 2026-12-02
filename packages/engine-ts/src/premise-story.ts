@@ -67,6 +67,39 @@ export interface PremiseStage {
   transitionText?: string
 }
 
+export interface PremiseLieRule {
+  character: string
+  property?: string
+  mode: 'none' | 'conceal' | 'exaggerate' | 'custom'
+  claimedValue?: number
+  tendency?: number
+}
+
+export interface PremiseCommunication {
+  hearsay?: {
+    enabled: boolean
+    /** weight decay per hop (default: 0.5) */
+    decay?: number
+    /** max hops to relay (default: 2) */
+    maxHops?: number
+  }
+  lies?: {
+    enabled: boolean
+    /** optional situation-driven default mode for characters without an explicit rule (default: 'none') */
+    defaultMode?: 'none' | 'conceal' | 'exaggerate'
+    /** default probability share of lying when active (default: 0.5) */
+    defaultTendency?: number
+    rules?: PremiseLieRule[]
+  }
+  mishearing?: {
+    enabled: boolean
+    /** base mishearing rate scaled by (1 - listener.accuracy) (default: 0.5) */
+    rate?: number
+    /** expectation shift multiplier scaled by (1 - listener.accuracy) (default: 0.25) */
+    shiftFactor?: number
+  }
+}
+
 export interface StoryPremise {
   title?: string
   entities: Record<string, EntityDef>
@@ -83,6 +116,8 @@ export interface StoryPremise {
   /** what the author wants the story to contain; the generator picks the most probable unfolding that has it */
   intent?: StoryIntent
   wording?: PremiseWording
+  /** optional communication mechanics: hearsay, lies, mishearing (Wave 3B-2) */
+  communication?: PremiseCommunication
   /** initial environment flags/variables (also projected onto world_env entity) */
   environment?: Record<string, string | number | boolean>
   /** explicit paraphrase lexicon embedded into the generated model */
@@ -107,13 +142,16 @@ export type StoryBeat =
   | 'dissolved'
   | 'confirmed'
   | 'unmoved'
+  | 'relayed'
+  | 'lied'
+  | 'misheard'
 
 export interface StoryIntent {
   include?: StoryBeat[]
   ending?: StoryEnding
 }
 
-export type StoryActionKind = 'look' | 'relook' | 'tell' | 'ask' | 'verify' | 'letGo'
+export type StoryActionKind = 'look' | 'relook' | 'tell' | 'lie' | 'ask' | 'verify' | 'letGo'
 export type LookResult = 'noticed' | 'missed'
 /** looking again after hearing someone: missed→noticed, noticed→missed, noticed→noticed, missed→missed */
 export type RelookResult = 'realized' | 'dissolved' | 'confirmed' | 'unmoved'
@@ -122,7 +160,7 @@ export type StoryEnding = 'verified' | 'faded' | 'nothing'
 
 export interface WeightFactor {
   /** which premise quantity this factor reads */
-  source: 'accuracy' | 'severity' | 'toldSeverity' | 'listeners'
+  source: 'accuracy' | 'severity' | 'toldSeverity' | 'listeners' | 'lieTendency' | 'mishearRate'
   /** whose quantity */
   character: string
   value: number
@@ -135,6 +173,9 @@ export interface StoryAction {
   actor: string
   target?: string
   result?: LookResult | RelookResult | TellResult
+  relayed?: boolean
+  misheard?: boolean
+  lieMode?: 'conceal' | 'exaggerate' | 'custom'
   weight: number
   probability: number
   factors: WeightFactor[]
@@ -163,6 +204,12 @@ export interface PerceptionFact {
   severity: number
   /** whose accounts are blended into this expectation (absent for the person's own) */
   heardFrom?: string[]
+  /** relayed (hop >= 2) sources included in heardFrom */
+  relayedFrom?: string[]
+  /** speakers whose account was a lie */
+  liedBy?: string[]
+  /** speakers whose account was misheard */
+  misheardFrom?: string[]
   /** the person's own expectation and tolerance before hearing anyone, when they had them */
   ownExpected?: number
   ownTolerance?: number
@@ -227,6 +274,7 @@ export interface StoryDerivation {
   intentShare: number
   /** how all possible unfoldings of this premise end (exact, over the whole state space) */
   endings: EndingShare[]
+  searchMode?: 'exact' | 'bounded'
   statesExplored: number
   truncated: boolean
   nodeCount: number
@@ -241,8 +289,14 @@ export interface GenerateStoryOptions {
   alternatives?: number
   /** alternatives below this probability are left out of the model (default 0.1) */
   minProbability?: number
-  /** stop enumerating after this many states (default 200000) */
+  /** stop exact exploration after this many states (default 200000) */
   maxStates?: number
+  /** 'auto' (default): exact for <= 3 people, bounded beam+rollout for 4+ or overflow */
+  searchMode?: 'auto' | 'exact' | 'bounded'
+  /** beam width for bounded search (default 48) */
+  beamWidth?: number
+  /** weighted rollouts for bounded ending/intent estimation (default 500) */
+  rollouts?: number
 }
 
 export interface GeneratedStory {
@@ -257,7 +311,11 @@ export type PatternId =
   | 'tellHeard'
   | 'tellShared'
   | 'tellDisagreement'
+  | 'tellRelayed'
+  | 'tellMisheard'
+  | 'lie'
   | 'ask'
+  | 'askMisheard'
   | 'relookRealized'
   | 'relookDissolved'
   | 'relookConfirmed'
@@ -269,7 +327,10 @@ export type PatternId =
   | 'endNothing'
   | 'choiceLook'
   | 'choiceTell'
+  | 'choiceTellMishear'
+  | 'choiceLie'
   | 'choiceAsk'
+  | 'choiceAskMishear'
   | 'choiceRelook'
   | 'choiceVerify'
   | 'choiceLetGo'
@@ -290,7 +351,14 @@ export const DEFAULT_PATTERNS: Record<PatternId, string> = {
     '{actor}は{target}に、[{focus}]の{property}が思っていたのと違うと話す。{target}も同じ違和感を覚えていた。二人に共通の話題ができる。',
   tellDisagreement:
     '{actor}は{target}に、[{focus}]の{property}が思っていたのと違うと話す。{target}は自分で見て何も気に留めなかった。二人の見方は食い違う。',
+  tellRelayed:
+    '{actor}は{target}に、人づてに聞いた話も含めて[{focus}]の{property}が思っていたのと違うと話す。',
+  tellMisheard:
+    '{actor}は{target}に[{focus}]の{property}について話すが、{target}は数値を聞き違える。',
+  lie: '{actor}は{target}に、[{focus}]の{property}について事実と違う説明をする。',
   ask: '{actor}は{target}に、[{focus}]のどこが気になるのかを尋ねる。{target}は、{property}が思っていたのと違うと答える。',
+  askMisheard:
+    '{actor}は{target}に[{focus}]のどこが気になるのか尋ねるが、{target}の説明の数値を聞き違える。',
   relookRealized:
     '{actor}は{heardFrom}の話を踏まえて、[{focus}]をもう一度見る。{property}は[{noticeEvent}.expected_value]のはず。実際は[{noticeEvent}.actual_value]。今度は{actor}も違和感を覚える。',
   relookDissolved:
@@ -306,7 +374,10 @@ export const DEFAULT_PATTERNS: Record<PatternId, string> = {
   endNothing: '誰も違和感を覚えなかった。この前提からは出来事が起きない。',
   choiceLook: '{actor}が見る',
   choiceTell: '{actor}が{target}に話す',
+  choiceTellMishear: '{actor}が{target}に話す（聞き違い）',
+  choiceLie: '{actor}が{target}にごまかして話す',
   choiceAsk: '{actor}が{target}に尋ねる',
+  choiceAskMishear: '{actor}が{target}に尋ねる（聞き違い）',
   choiceRelook: '{actor}が見直す',
   choiceVerify: '{actor}が確かめる',
   choiceLetGo: '{actor}がそのままにする',
@@ -427,6 +498,7 @@ interface View {
 interface World {
   people: Participant[]
   archetype: StageArchetype
+  comm?: PremiseCommunication
   view(person: string, sources: string[]): View | null
   /** the same expectation, addressed by the key a state stores */
   viewAt(person: string, key: string): View | null
@@ -434,6 +506,79 @@ interface World {
   actions: Map<string, StoryAction[]>
   /** where each of those actions leads, in the same order */
   next: Map<string, Array<{ state: State; key: string; beat: number }>>
+}
+
+type SourceKind = 'direct' | 'relayed' | 'lie' | 'mishear'
+
+interface ParsedSource {
+  id: string
+  kind: SourceKind
+  hop: number
+}
+
+function parseSourceToken(token: string): ParsedSource {
+  const atIdx = token.indexOf('@')
+  if (atIdx !== -1) {
+    return { id: token.slice(0, atIdx), kind: 'relayed', hop: Number(token.slice(atIdx + 1)) || 2 }
+  }
+  if (token.endsWith('~lie')) return { id: token.slice(0, -4), kind: 'lie', hop: 1 }
+  if (token.endsWith('~mishear')) return { id: token.slice(0, -8), kind: 'mishear', hop: 1 }
+  return { id: token, kind: 'direct', hop: 1 }
+}
+
+function sanitizeTokenForId(token: string): string {
+  return token.replace(/@/g, '_r').replace(/~/g, '_')
+}
+
+function hasHeardDirect(tokens: readonly string[], speakerId: string): boolean {
+  return tokens.some((t) => {
+    const ps = parseSourceToken(t)
+    return ps.id === speakerId && ps.kind !== 'relayed'
+  })
+}
+
+function resolveNumericProp(entities: Record<string, EntityDef>, entityId: string, propKey: string): number | undefined {
+  const seen = new Set<string>()
+  for (let cur: string | undefined = entityId; cur && entities[cur] && !seen.has(cur); cur = entities[cur].parentEntity) {
+    seen.add(cur)
+    const val = entities[cur].properties?.[propKey]?.defaultValue
+    if (typeof val === 'number' && Number.isFinite(val)) return val
+  }
+  return undefined
+}
+
+function resolveLieRule(comm: PremiseCommunication | undefined, actorId: string, propertyKey?: string): PremiseLieRule | null {
+  if (!comm?.lies?.enabled) return null
+  const rules = comm.lies.rules ?? []
+  const specific = propertyKey ? rules.find((r) => r.character === actorId && r.property === propertyKey) : undefined
+  const general = rules.find((r) => r.character === actorId && !r.property)
+  const matched = specific ?? general
+  if (matched) return matched.mode === 'none' ? null : matched
+  const def = comm.lies.defaultMode
+  if (def && def !== 'none') {
+    return { character: actorId, mode: def, tendency: comm.lies.defaultTendency ?? 0.5 }
+  }
+  return null
+}
+
+function relayedTokensFor(
+  speakerTokens: readonly string[],
+  listenerId: string,
+  listenerTokens: readonly string[],
+  maxHops: number,
+): string[] {
+  const out: string[] = []
+  for (const raw of speakerTokens) {
+    const ps = parseSourceToken(raw)
+    if (ps.id === listenerId) continue
+    if (ps.kind !== 'direct' && ps.kind !== 'relayed') continue
+    const nextHop = ps.hop + 1
+    if (nextHop > maxHops) continue
+    const existing = listenerTokens.map(parseSourceToken).find((x) => x.id === ps.id)
+    if (existing && (existing.kind !== 'relayed' || existing.hop <= nextHop)) continue
+    out.push(`${ps.id}@${nextHop}`)
+  }
+  return out
 }
 
 const EMPTY_STATE: State = { looked: {}, sources: {}, letGo: {}, verifiedBy: null, felt: false }
@@ -475,7 +620,8 @@ interface StagePrefixOptions {
 /**
  * The expectations people can hold. A person's own comes straight from the premise.
  * After hearing others, the expected value and the tolerance are blended with theirs,
- * weighted by accuracy. Whether the person notices is always asked of the engine.
+ * weighted by accuracy (and decay/lie/mishearing when communication mechanics are enabled).
+ * Whether the person notices is always asked of the engine.
  */
 function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: StagePrefixOptions): World {
   const focus = premise.scene.focus
@@ -483,12 +629,22 @@ function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: S
   const cache = new Map<string, Map<string, View | null>>(people.map((p) => [p.id, new Map()]))
   const eventPrefix = stageOpts ? `${stageOpts.stageId}__` : ''
   const domainSeg = stageOpts ? `+${stageOpts.stageId}` : ''
+  const comm = premise.communication
+  const decay = Math.max(0.01, Math.min(1, comm?.hearsay?.decay ?? 0.5))
+  const shiftFactor = Math.max(0, comm?.mishearing?.shiftFactor ?? 0.25)
 
   function build(p: Participant, sources: string[]): View | null {
     const key = keyOf(sources)
-    const members = [p, ...sources.map((id) => byId.get(id)!)]
-    const holders = members.filter((m) => m.belief)
-    const judges = members.filter((m) => m.profile)
+    const parsedSources = sources.map(parseSourceToken)
+    const sourceEntities = parsedSources.map((ps) => ({ ps, participant: byId.get(ps.id) })).filter((x) => x.participant)
+    const holders = [
+      ...(p.belief ? [p] : []),
+      ...sourceEntities.filter((x) => x.participant!.belief).map((x) => x.participant!),
+    ]
+    const judges = [
+      ...(p.profile ? [p] : []),
+      ...sourceEntities.filter((x) => x.participant!.profile).map((x) => x.participant!),
+    ]
     if (holders.length === 0 || judges.length === 0) return null
 
     let domain: string
@@ -506,11 +662,54 @@ function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: S
       const keys = [...new Set(holders.flatMap((m) => Object.keys(m.belief!.expectations)))]
       expectations = {}
       for (const k of keys) {
-        const known = holders.filter((m) => k in m.belief!.expectations)
-        expectations[k] = round(blend(known.map((m) => ({ weight: m.accuracy, value: m.belief!.expectations[k] }))), 6)
+        const items: Array<{ weight: number; value: number }> = []
+        if (p.belief && k in p.belief.expectations) {
+          items.push({ weight: p.accuracy, value: p.belief.expectations[k] })
+        }
+        const actual = resolveNumericProp(premise.entities, focus, k)
+        for (const { ps, participant: src } of sourceEntities) {
+          if (!src?.belief || !(k in src.belief.expectations)) continue
+          const srcVal = src.belief.expectations[k]
+          const srcTol = src.profile?.tolerance ?? 0.1
+          if (ps.kind === 'relayed') {
+            items.push({ weight: src.accuracy * (decay ** (ps.hop - 1)), value: srcVal })
+          } else if (ps.kind === 'lie') {
+            const rule = resolveLieRule(comm, src.id, k)
+            let claimed = srcVal
+            if (rule?.mode === 'conceal') {
+              claimed = actual ?? srcVal
+            } else if (rule?.mode === 'exaggerate') {
+              if (actual !== undefined) {
+                const diff = srcVal - actual
+                claimed = Math.abs(diff) > 1e-9
+                  ? round(actual + diff * 2, 6)
+                  : round(actual * (1 + Math.max(srcTol, 0.25) * 2), 6)
+              }
+            } else if (rule?.mode === 'custom') {
+              claimed = rule.claimedValue ?? actual ?? srcVal
+            }
+            items.push({ weight: src.accuracy, value: claimed })
+          } else if (ps.kind === 'mishear') {
+            const shift = (1 - p.accuracy) * shiftFactor
+            const dir = actual !== undefined ? (srcVal >= actual ? 1 : -1) : 1
+            const distorted = srcVal !== 0 ? round(srcVal * (1 + dir * shift), 6) : round(dir * shift, 6)
+            items.push({ weight: src.accuracy, value: distorted })
+          } else {
+            items.push({ weight: src.accuracy, value: srcVal })
+          }
+        }
+        expectations[k] = round(blend(items), 6)
       }
-      tolerance = round(blend(judges.map((m) => ({ weight: m.accuracy, value: m.profile!.tolerance }))), 6)
-      domain = `${(p.belief ?? holders[0].belief!).domain}${domainSeg}+${key}`
+      const tolItems: Array<{ weight: number; value: number }> = []
+      if (p.profile) tolItems.push({ weight: p.accuracy, value: p.profile.tolerance })
+      for (const { ps, participant: src } of sourceEntities) {
+        if (!src?.profile) continue
+        const w = ps.kind === 'relayed' ? src.accuracy * (decay ** (ps.hop - 1)) : src.accuracy
+        tolItems.push({ weight: w, value: src.profile.tolerance })
+      }
+      tolerance = round(blend(tolItems), 6)
+      const sanitizedKey = sources.map(sanitizeTokenForId).join('+')
+      domain = `${(p.belief ?? holders[0].belief!).domain}${domainSeg}+${sanitizedKey}`
       character = { id: p.id, name: p.name, knowledgeProfiles: [{ domain, accuracy: p.accuracy, tolerance }] }
     }
 
@@ -535,12 +734,19 @@ function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: S
       severity: Math.min(100, Math.round(total * 20)),
     }
     if (sources.length > 0) {
-      fact.heardFrom = sources
+      fact.heardFrom = [...new Set(parsedSources.map((ps) => ps.id))]
+      const relayedFrom = [...new Set(parsedSources.filter((ps) => ps.kind === 'relayed').map((ps) => ps.id))]
+      const liedBy = [...new Set(parsedSources.filter((ps) => ps.kind === 'lie').map((ps) => ps.id))]
+      const misheardFrom = [...new Set(parsedSources.filter((ps) => ps.kind === 'mishear').map((ps) => ps.id))]
+      if (relayedFrom.length > 0) fact.relayedFrom = relayedFrom
+      if (liedBy.length > 0) fact.liedBy = liedBy
+      if (misheardFrom.length > 0) fact.misheardFrom = misheardFrom
       const own = p.belief?.expectations[primary.propertyKey]
       if (own !== undefined) fact.ownExpected = own
       if (p.profile) fact.ownTolerance = p.profile.tolerance
     }
-    return { key, sources, domain, expectations, tolerance, eventId: `${eventPrefix}notice_${p.id}${sources.length ? `_heard_${sources.join('_')}` : ''}`, fact }
+    const eventSuffix = sources.length ? `_heard_${sources.map(sanitizeTokenForId).join('_')}` : ''
+    return { key, sources, domain, expectations, tolerance, eventId: `${eventPrefix}notice_${p.id}${eventSuffix}`, fact }
   }
 
   function viewAt(person: string, key: string): View | null {
@@ -553,7 +759,7 @@ function createWorld(premise: StoryPremise, people: Participant[], stageOpts?: S
     return found
   }
   const archetype: StageArchetype = stageOpts?.archetype ?? premise.scene.archetype ?? 'anomaly'
-  return { people, archetype, view: (person, sources) => viewAt(person, keyOf(sources)), viewAt, actions: new Map(), next: new Map() }
+  return { people, archetype, comm, view: (person, sources) => viewAt(person, keyOf(sources)), viewAt, actions: new Map(), next: new Map() }
 }
 
 function collectParticipants(premise: StoryPremise, warnings?: string[]): Participant[] {
@@ -598,7 +804,11 @@ export function comparePremiseReactions(premise: StoryPremise, witnesses: readon
 }
 
 function stateKey(s: State, people: Participant[]): string {
-  const each = people.map((p) => `${s.looked[p.id] ?? '-'}/${keyOf(s.sources[p.id] ?? [])}/${s.letGo[p.id] ?? '-'}`)
+  const each = people.map((p) => {
+    const looked = s.looked[p.id] ?? '-'
+    const lg = p.id in s.looked ? (s.letGo[p.id] === s.looked[p.id] ? '1' : '0') : '-'
+    return `${looked}/${keyOf(s.sources[p.id] ?? [])}/${lg}`
+  })
   return `${each.join(',')}|${s.verifiedBy ?? ''}|${s.felt ? 1 : 0}`
 }
 
@@ -617,8 +827,12 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
   if (s.verifiedBy !== null) return []
   const known = world.actions.get(key)
   if (known) return known
-  const { people, archetype } = world
+  const { people, archetype, comm } = world
   const archProp = archetype !== 'anomaly' ? { archetype } : {}
+  const hearsayEnabled = Boolean(comm?.hearsay?.enabled)
+  const maxHops = Math.max(2, Math.floor(comm?.hearsay?.maxHops ?? 2))
+  const mishearEnabled = Boolean(comm?.mishearing?.enabled)
+  const mishearRate = Math.max(0, comm?.mishearing?.rate ?? 0.5)
   // each person's standing in this state, read once
   const standing = people.map((p) => {
     const before = latest(world, s, p.id)
@@ -644,7 +858,9 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
       let strongest: string | null = null
       for (const o of me.heard) {
         if (me.before?.sources.includes(o)) continue
-        if (of.get(o)!.sev > (strongest ? of.get(strongest)!.sev : 0)) strongest = o
+        const oid = parseSourceToken(o).id
+        const oSev = of.get(oid)?.sev ?? 0
+        if (oSev > (strongest ? of.get(strongest)!.sev : 0)) strongest = oid
       }
       const factors: WeightFactor[] = [{ source: 'accuracy', character: c, value: me.acc }]
       let weight = me.acc
@@ -674,7 +890,7 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
       // ask: someone without a gap of their own asks a person who visibly has one;
       // weight adapts to the stage archetype
       for (const o of standing) {
-        if (o.id === c || !o.tension || me.heard.includes(o.id)) continue
+        if (o.id === c || !o.tension || hasHeardDirect(me.heard, o.id)) continue
         const askWeight = archetype === 'hazard'
           ? o.sev * (1 - me.acc * 0.5)
           : archetype === 'exchange'
@@ -682,40 +898,134 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
             : archetype === 'inquiry'
               ? o.sev * (1.2 - 0.8 * me.acc)
               : o.sev * (1 - me.acc)
-        actions.push({
-          key: `ask:${c}>${o.id}`,
-          kind: 'ask',
-          ...archProp,
-          actor: c,
-          target: o.id,
-          weight: askWeight,
-          factors: [
-            { source: 'severity', character: o.id, value: o.sev },
-            { source: 'accuracy', character: c, value: me.acc },
-          ],
-        })
+        const relayed = hearsayEnabled && relayedTokensFor(o.heard, c, me.heard, maxHops).length > 0
+        const mp = mishearEnabled && me.acc < 1 ? Math.min(0.95, Math.max(0, mishearRate * (1 - me.acc))) : 0
+        if (mp > 0) {
+          if (1 - mp > 0) {
+            actions.push({
+              key: `ask:${c}>${o.id}`,
+              kind: 'ask',
+              ...archProp,
+              actor: c,
+              target: o.id,
+              ...(relayed ? { relayed: true } : {}),
+              weight: askWeight * (1 - mp),
+              factors: [
+                { source: 'severity', character: o.id, value: o.sev },
+                { source: 'accuracy', character: c, value: me.acc },
+              ],
+            })
+          }
+          actions.push({
+            key: `ask_mishear:${c}>${o.id}`,
+            kind: 'ask',
+            ...archProp,
+            actor: c,
+            target: o.id,
+            misheard: true,
+            weight: askWeight * mp,
+            factors: [
+              { source: 'severity', character: o.id, value: o.sev },
+              { source: 'accuracy', character: c, value: me.acc },
+              { source: 'mishearRate', character: c, value: round(mp) },
+            ],
+          })
+        } else {
+          actions.push({
+            key: `ask:${c}>${o.id}`,
+            kind: 'ask',
+            ...archProp,
+            actor: c,
+            target: o.id,
+            ...(relayed ? { relayed: true } : {}),
+            weight: askWeight,
+            factors: [
+              { source: 'severity', character: o.id, value: o.sev },
+              { source: 'accuracy', character: c, value: me.acc },
+            ],
+          })
+        }
       }
       continue
     }
 
-    const listeners = standing.filter((o) => o.id !== c && !o.heard.includes(c))
+    const listeners = standing.filter((o) => o.id !== c && !hasHeardDirect(o.heard, c))
     const tellMul = archetype === 'hazard' ? 1.25 : archetype === 'exchange' ? 0.9 : archetype === 'inquiry' ? 1.4 : 1
+    const lieRule = resolveLieRule(comm, c, me.before?.fact.property)
+    const lieTendency = lieRule ? Math.min(1, Math.max(0, lieRule.tendency ?? comm?.lies?.defaultTendency ?? 0.5)) : 0
     for (const o of listeners) {
-      // tell: the stronger the gap, the more it is voiced; the urge is shared among listeners
+      // tell / lie: the stronger the gap, the more it is voiced; the urge is shared among listeners
       const result: TellResult = !o.before ? 'heard' : o.before.fact.noticed ? 'shared' : 'disagreement'
-      actions.push({
-        key: `tell:${c}>${o.id}`,
-        kind: 'tell',
-        ...archProp,
-        actor: c,
-        target: o.id,
-        result,
-        weight: (me.sev * tellMul) / listeners.length,
-        factors: [
-          { source: 'severity', character: c, value: me.sev },
-          { source: 'listeners', character: c, value: listeners.length },
-        ],
-      })
+      const baseWeight = (me.sev * tellMul) / listeners.length
+      const honestWeight = baseWeight * (1 - lieTendency)
+      const relayed = hearsayEnabled && relayedTokensFor(me.heard, o.id, o.heard, maxHops).length > 0
+      if (honestWeight > 0) {
+        const mp = mishearEnabled && o.acc < 1 ? Math.min(0.95, Math.max(0, mishearRate * (1 - o.acc))) : 0
+        if (mp > 0) {
+          if (1 - mp > 0) {
+            actions.push({
+              key: `tell:${c}>${o.id}`,
+              kind: 'tell',
+              ...archProp,
+              actor: c,
+              target: o.id,
+              result,
+              ...(relayed ? { relayed: true } : {}),
+              weight: honestWeight * (1 - mp),
+              factors: [
+                { source: 'severity', character: c, value: me.sev },
+                { source: 'listeners', character: c, value: listeners.length },
+              ],
+            })
+          }
+          actions.push({
+            key: `tell_mishear:${c}>${o.id}`,
+            kind: 'tell',
+            ...archProp,
+            actor: c,
+            target: o.id,
+            result,
+            misheard: true,
+            weight: honestWeight * mp,
+            factors: [
+              { source: 'severity', character: c, value: me.sev },
+              { source: 'listeners', character: c, value: listeners.length },
+              { source: 'mishearRate', character: o.id, value: round(mp) },
+            ],
+          })
+        } else {
+          actions.push({
+            key: `tell:${c}>${o.id}`,
+            kind: 'tell',
+            ...archProp,
+            actor: c,
+            target: o.id,
+            result,
+            ...(relayed ? { relayed: true } : {}),
+            weight: honestWeight,
+            factors: [
+              { source: 'severity', character: c, value: me.sev },
+              { source: 'listeners', character: c, value: listeners.length },
+            ],
+          })
+        }
+      }
+      if (lieRule && lieTendency > 0) {
+        actions.push({
+          key: `lie:${c}>${o.id}`,
+          kind: 'lie',
+          ...archProp,
+          actor: c,
+          target: o.id,
+          lieMode: lieRule.mode as 'conceal' | 'exaggerate' | 'custom',
+          weight: baseWeight * lieTendency,
+          factors: [
+            { source: 'severity', character: c, value: me.sev },
+            { source: 'lieTendency', character: c, value: round(lieTendency) },
+            { source: 'listeners', character: c, value: listeners.length },
+          ],
+        })
+      }
     }
     const verifyWeight = archetype === 'hazard'
       ? me.sev * (0.4 + 0.6 * me.acc)
@@ -765,21 +1075,59 @@ function possibleActions(world: World, s: State, key = stateKey(s, world.people)
   return result
 }
 
-function withSource(s: State, listener: string, source: string): Record<string, string[]> {
-  const had = s.sources[listener] ?? []
-  return had.includes(source) ? s.sources : { ...s.sources, [listener]: [...had, source].sort() }
+function withSourceToken(sourcesMap: Record<string, string[]>, listener: string, token: string): Record<string, string[]> {
+  const incoming = parseSourceToken(token)
+  if (incoming.id === listener) return sourcesMap
+  const had = sourcesMap[listener] ?? []
+  const idx = had.findIndex((t) => parseSourceToken(t).id === incoming.id)
+  if (idx === -1) return { ...sourcesMap, [listener]: [...had, token].sort() }
+  const existing = parseSourceToken(had[idx])
+  if (existing.kind !== 'relayed') return sourcesMap
+  if (incoming.kind !== 'relayed' || incoming.hop < existing.hop) {
+    const next = [...had]
+    next[idx] = token
+    return { ...sourcesMap, [listener]: next.sort() }
+  }
+  return sourcesMap
 }
 
-function applyAction(s: State, a: StoryAction): State {
+function withSourceTokens(sourcesMap: Record<string, string[]>, listener: string, tokens: readonly string[]): Record<string, string[]> {
+  let next = sourcesMap
+  for (const t of tokens) next = withSourceToken(next, listener, t)
+  return next
+}
+
+function applyAction(s: State, a: StoryAction, comm?: PremiseCommunication): State {
+  const maxHops = Math.max(2, Math.floor(comm?.hearsay?.maxHops ?? 2))
   if (a.kind === 'look' || a.kind === 'relook') {
     return { ...s, looked: { ...s.looked, [a.actor]: keyOf(s.sources[a.actor] ?? []) }, felt: s.felt || Boolean(a.perception?.noticed) }
   }
+  if (a.kind === 'lie') {
+    return { ...s, sources: withSourceToken(s.sources, a.target!, `${a.actor}~lie`) }
+  }
   if (a.kind === 'tell') {
     // the listener hears the speaker's account; a listener who has looked answers with their own
-    const heard = { ...s, sources: withSource(s, a.target!, a.actor) }
-    return a.result === 'heard' ? heard : { ...heard, sources: withSource(heard, a.actor, a.target!) }
+    const toTarget = [a.misheard ? `${a.actor}~mishear` : a.actor]
+    if (a.relayed && !a.misheard) {
+      toTarget.push(...relayedTokensFor(s.sources[a.actor] ?? [], a.target!, s.sources[a.target!] ?? [], maxHops))
+    }
+    let nextSources = withSourceTokens(s.sources, a.target!, toTarget)
+    if (a.result !== 'heard') {
+      const toActor = [a.target!]
+      if (comm?.hearsay?.enabled) {
+        toActor.push(...relayedTokensFor(s.sources[a.target!] ?? [], a.actor, nextSources[a.actor] ?? [], maxHops))
+      }
+      nextSources = withSourceTokens(nextSources, a.actor, toActor)
+    }
+    return { ...s, sources: nextSources }
   }
-  if (a.kind === 'ask') return { ...s, sources: withSource(s, a.actor, a.target!) }
+  if (a.kind === 'ask') {
+    const toAsker = [a.misheard ? `${a.target!}~mishear` : a.target!]
+    if (a.relayed && !a.misheard) {
+      toAsker.push(...relayedTokensFor(s.sources[a.target!] ?? [], a.actor, s.sources[a.actor] ?? [], maxHops))
+    }
+    return { ...s, sources: withSourceTokens(s.sources, a.actor, toAsker) }
+  }
   if (a.kind === 'letGo') return { ...s, letGo: { ...s.letGo, [a.actor]: s.looked[a.actor] } }
   return { ...s, verifiedBy: a.actor }
 }
@@ -791,14 +1139,16 @@ function endingOf(s: State): StoryEnding {
 
 const BEATS: StoryBeat[] = [
   'noticed', 'missed', 'heard', 'shared', 'disagreement', 'letGo', 'verified',
-  'asked', 'realized', 'dissolved', 'confirmed', 'unmoved',
+  'asked', 'realized', 'dissolved', 'confirmed', 'unmoved', 'relayed', 'lied', 'misheard',
 ]
 
-function beatOf(a: StoryAction): StoryBeat {
-  if (a.kind === 'verify') return 'verified'
-  if (a.kind === 'letGo') return 'letGo'
-  if (a.kind === 'ask') return 'asked'
-  return a.result as StoryBeat
+function beatsOfAction(a: StoryAction): StoryBeat[] {
+  if (a.kind === 'lie') return ['lied']
+  const base: StoryBeat = a.kind === 'verify' ? 'verified' : a.kind === 'letGo' ? 'letGo' : a.kind === 'ask' ? 'asked' : (a.result as StoryBeat)
+  const out: StoryBeat[] = [base]
+  if (a.relayed) out.push('relayed')
+  if (a.misheard) out.push('misheard')
+  return out
 }
 
 function beatMask(beats: StoryBeat[]): number {
@@ -897,13 +1247,23 @@ function generateSingleStage(
     bestProbability: number
     bestAction: StoryAction | null
   }
-  let truncated = false
-  function explore(intent: StoryIntent) {
+  const comm = premise.communication
+  const maxDepth = Math.max(40, people.length * (people.length + 4))
+
+  function exploreExact(intent: StoryIntent) {
+    let hitLimit = false
     const need = beatMask(intent.include ?? [])
     const memo = new Map<string, Walk>()
     function walk(s: State, seen: number, here = stateKey(s, people)): Walk {
-      // only the beats the intent asks for can change what counts as satisfied
       const mask = seen & need
+      if (s.verifiedBy !== null) {
+        const result: Walk = { shares: { verified: 1, faded: 0, nothing: 0 }, satisfied: 0, bestProbability: 0, bestAction: null }
+        if ((mask & need) === need && (!intent.ending || intent.ending === 'verified')) {
+          result.satisfied = 1
+          result.bestProbability = 1
+        }
+        return result
+      }
       const key = `${here}#${mask}`
       const known = memo.get(key)
       if (known) return known
@@ -912,7 +1272,7 @@ function generateSingleStage(
       memo.set(key, result)
       const actions = possibleActions(world, s, here)
       if (actions.length === 0 || memo.size > maxStates) {
-        if (actions.length > 0) truncated = true
+        if (actions.length > 0) hitLimit = true
         const ending = endingOf(s)
         result.shares[ending] = 1
         if ((mask & need) === need && (!intent.ending || intent.ending === ending)) {
@@ -924,8 +1284,8 @@ function generateSingleStage(
       let next = world.next.get(here)
       if (!next) {
         next = actions.map((a) => {
-          const state = applyAction(s, a)
-          return { state, key: stateKey(state, people), beat: beatMask([beatOf(a)]) }
+          const state = applyAction(s, a, comm)
+          return { state, key: stateKey(state, people), beat: beatMask(beatsOfAction(a)) }
         })
         world.next.set(here, next)
       }
@@ -944,40 +1304,156 @@ function generateSingleStage(
       }
       return result
     }
-    return { need, memo, walk, root: walk(EMPTY_STATE, 0) }
+    return { need, memo, walk, root: walk(EMPTY_STATE, 0), hitLimit }
   }
 
-  const hasIntent = Boolean(premise.intent && ((premise.intent.include?.length ?? 0) > 0 || premise.intent.ending))
-  let intent: StoryIntent = hasIntent ? premise.intent! : {}
-  let space = explore(intent)
-  const intentShare = space.root.satisfied
-  if (hasIntent && space.root.bestProbability === 0) {
-    warnings.push('意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します')
-    intent = {}
-    space = explore(intent)
-  }
-  const shares = space.root.shares
+  function exploreBounded(intent: StoryIntent) {
+    const need = beatMask(intent.include ?? [])
+    const rollouts = Math.max(100, options.rollouts ?? 500)
+    const beamWidth = Math.max(16, options.beamWidth ?? 48)
+    const random = seeded(options.seed ?? 0x517cc1b7)
+    const shares: Record<StoryEnding, number> = { verified: 0, faded: 0, nothing: 0 }
+    let satisfiedCount = 0
+    let bestRollout: { logProb: number; path: StoryAction[] } | null = null
+    let bestAnyRollout: { logProb: number; path: StoryAction[] } | null = null
 
-  // --- main line: the most probable whole unfolding, or a seeded sample of one ---
-  function bestPath(): StoryAction[] {
-    const path: StoryAction[] = []
-    let s = EMPTY_STATE
-    let mask = 0
-    for (;;) {
-      const a = space.walk(s, mask).bestAction
-      if (!a) return path
-      path.push(a)
-      s = applyAction(s, a)
-      mask |= beatMask([beatOf(a)])
+    for (let k = 0; k < rollouts; k++) {
+      let s = EMPTY_STATE
+      let key = stateKey(EMPTY_STATE, people)
+      let mask = 0
+      let logProb = 0
+      const path: StoryAction[] = []
+      for (let depth = 0; depth < maxDepth; depth++) {
+        if (s.verifiedBy !== null) break
+        const actions = possibleActions(world, s, key)
+        if (actions.length === 0) break
+        let r = random()
+        let chosenIdx = actions.length - 1
+        for (let i = 0; i < actions.length; i++) {
+          r -= actions[i].probability
+          if (r <= 0) {
+            chosenIdx = i
+            break
+          }
+        }
+        const chosen = actions[chosenIdx]
+        const cachedNext = world.next.get(key)
+        let nextState: State
+        let nextKey: string
+        let nextBeat: number
+        if (cachedNext) {
+          nextState = cachedNext[chosenIdx].state
+          nextKey = cachedNext[chosenIdx].key
+          nextBeat = cachedNext[chosenIdx].beat
+        } else {
+          nextState = applyAction(s, chosen, comm)
+          nextKey = stateKey(nextState, people)
+          nextBeat = beatMask(beatsOfAction(chosen))
+        }
+        logProb += Math.log(Math.max(1e-12, chosen.probability))
+        path.push(chosen)
+        s = nextState
+        key = nextKey
+        mask = (mask | nextBeat) & need
+      }
+      const end = endingOf(s)
+      shares[end] += 1 / rollouts
+      if (!bestAnyRollout || logProb > bestAnyRollout.logProb) {
+        bestAnyRollout = { logProb, path }
+      }
+      if ((mask & need) === need && (!intent.ending || intent.ending === end)) {
+        satisfiedCount += 1
+        if (!bestRollout || logProb > bestRollout.logProb) {
+          bestRollout = { logProb, path }
+        }
+      }
+    }
+
+    interface BeamNode {
+      state: State
+      key: string
+      mask: number
+      logProb: number
+      path: StoryAction[]
+    }
+    let frontier: BeamNode[] = [{ state: EMPTY_STATE, key: stateKey(EMPTY_STATE, people), mask: 0, logProb: 0, path: [] }]
+    let bestSatisfying: { logProb: number; path: StoryAction[] } | null = null
+    let bestAny: { logProb: number; path: StoryAction[] } | null = null
+
+    for (let depth = 0; depth < maxDepth && frontier.length > 0; depth++) {
+      const nextBuckets = new Map<number, Map<string, BeamNode>>()
+      for (const node of frontier) {
+        const actions = node.state.verifiedBy !== null ? [] : possibleActions(world, node.state, node.key)
+        if (actions.length === 0) {
+          const end = endingOf(node.state)
+          if (!bestAny || node.logProb > bestAny.logProb) bestAny = { logProb: node.logProb, path: node.path }
+          if ((node.mask & need) === need && (!intent.ending || intent.ending === end)) {
+            if (!bestSatisfying || node.logProb > bestSatisfying.logProb) {
+              bestSatisfying = { logProb: node.logProb, path: node.path }
+            }
+          }
+          continue
+        }
+        const cachedNext = world.next.get(node.key)
+        const branchLimit = Math.min(actions.length, 24)
+        for (let i = 0; i < branchLimit; i++) {
+          const a = actions[i]
+          const step = cachedNext
+            ? cachedNext[i]
+            : (() => {
+                const state = applyAction(node.state, a, comm)
+                return { state, key: stateKey(state, people), beat: beatMask(beatsOfAction(a)) }
+              })()
+          const nextMask = (node.mask | step.beat) & need
+          const nextLogProb = node.logProb + Math.log(Math.max(1e-12, a.probability))
+          let bucket = nextBuckets.get(nextMask)
+          if (!bucket) {
+            bucket = new Map()
+            nextBuckets.set(nextMask, bucket)
+          }
+          const prev = bucket.get(step.key)
+          if (!prev || nextLogProb > prev.logProb) {
+            bucket.set(step.key, {
+              state: step.state,
+              key: step.key,
+              mask: nextMask,
+              logProb: nextLogProb,
+              path: [...node.path, a],
+            })
+          }
+        }
+      }
+      if (nextBuckets.size === 0) break
+      const perBucket = Math.max(8, Math.floor(beamWidth / nextBuckets.size))
+      const combined: BeamNode[] = []
+      const masks = [...nextBuckets.keys()].sort((a, b) => a - b)
+      for (const m of masks) {
+        const sorted = [...nextBuckets.get(m)!.values()].sort(
+          (a, b) => b.logProb - a.logProb || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0),
+        )
+        combined.push(...sorted.slice(0, perBucket))
+      }
+      combined.sort((a, b) => b.logProb - a.logProb || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      frontier = combined.slice(0, beamWidth)
+    }
+
+    return {
+      need,
+      shares,
+      intentShare: satisfiedCount / rollouts,
+      bestSatisfying: bestSatisfying?.path ?? bestRollout?.path ?? null,
+      bestAny: bestAny?.path ?? bestAnyRollout?.path ?? [],
+      statesExplored: world.actions.size,
     }
   }
-  function sampledPath(seed: number): StoryAction[] | null {
+
+  function sampledPath(seed: number, needMask: number, targetIntent: StoryIntent): StoryAction[] | null {
     const random = seeded(seed)
     for (let attempt = 0; attempt < 500; attempt++) {
       const path: StoryAction[] = []
       let s = EMPTY_STATE
       let mask = 0
-      for (;;) {
+      for (let depth = 0; depth < maxDepth; depth++) {
         const actions = possibleActions(world, s)
         if (actions.length === 0) break
         let r = random()
@@ -990,16 +1466,71 @@ function generateSingleStage(
           }
         }
         path.push(chosen)
-        s = applyAction(s, chosen)
-        mask |= beatMask([beatOf(chosen)])
+        s = applyAction(s, chosen, comm)
+        mask |= beatMask(beatsOfAction(chosen))
       }
-      if ((mask & space.need) === space.need && (!intent.ending || intent.ending === endingOf(s))) return path
+      if ((mask & needMask) === needMask && (!targetIntent.ending || targetIntent.ending === endingOf(s))) return path
     }
     return null
   }
-  let mainActions = bestPath()
+
+  const hasIntent = Boolean(premise.intent && ((premise.intent.include?.length ?? 0) > 0 || premise.intent.ending))
+  const requestedMode = options.searchMode ?? 'auto'
+  let useBounded = requestedMode === 'bounded' || (requestedMode === 'auto' && people.length >= 4)
+  let intent: StoryIntent = hasIntent ? premise.intent! : {}
+  let shares: Record<StoryEnding, number> = { verified: 0, faded: 0, nothing: 0 }
+  let intentShare = 0
+  let truncated = false
+  let statesExplored = 0
+  let mainActions: StoryAction[] = []
+  let activeNeed = beatMask(intent.include ?? [])
+
+  if (!useBounded) {
+    let space = exploreExact(intent)
+    if (space.hitLimit && requestedMode === 'auto') {
+      useBounded = true
+    } else {
+      truncated = space.hitLimit
+      intentShare = space.root.satisfied
+      if (hasIntent && space.root.bestProbability === 0) {
+        warnings.push('意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します')
+        intent = {}
+        space = exploreExact(intent)
+      }
+      shares = space.root.shares
+      statesExplored = space.memo.size
+      activeNeed = space.need
+      const path: StoryAction[] = []
+      let s = EMPTY_STATE
+      let mask = 0
+      for (;;) {
+        const a = space.walk(s, mask).bestAction
+        if (!a) break
+        path.push(a)
+        s = applyAction(s, a, comm)
+        mask |= beatMask(beatsOfAction(a))
+      }
+      mainActions = path
+    }
+  }
+  if (useBounded) {
+    const bounded = exploreBounded(intent)
+    truncated = true
+    shares = bounded.shares
+    intentShare = bounded.intentShare
+    statesExplored = bounded.statesExplored
+    activeNeed = bounded.need
+    if (hasIntent && !bounded.bestSatisfying) {
+      warnings.push('意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します')
+      intent = {}
+      activeNeed = 0
+      mainActions = bounded.bestAny
+    } else {
+      mainActions = bounded.bestSatisfying ?? bounded.bestAny
+    }
+  }
   if (options.seed !== undefined) {
-    const sampled = sampledPath(options.seed)
+    const sampled = sampledPath(options.seed, activeNeed, intent)
     if (sampled) mainActions = sampled
     else warnings.push('この種では意図を満たす展開を引けなかったため、最も蓋然な展開を出します')
   }
@@ -1025,7 +1556,7 @@ function generateSingleStage(
       propertyKey: fact?.property ?? '',
       expected: fact ? String(fact.expected) : '',
       noticeEvent: subject?.eventId ?? '',
-      heardFrom: subject ? subject.sources.map(name).join('と') : '',
+      heardFrom: subject ? [...new Set(subject.sources.map((t) => name(parseSourceToken(t).id)))].join('と') : '',
     }
   }
 
@@ -1041,8 +1572,21 @@ function generateSingleStage(
     disagreement: 'tellDisagreement',
   }
 
+  function arrivalPattern(a: StoryAction | null): PatternId {
+    if (!a) return 'start'
+    if (a.kind === 'lie') return 'lie'
+    if (a.kind === 'ask') return a.misheard ? 'askMisheard' : 'ask'
+    if (a.kind === 'verify') return 'verify'
+    if (a.kind === 'letGo') return 'letGo'
+    if (a.kind === 'tell') {
+      if (a.misheard) return 'tellMisheard'
+      if (a.relayed) return 'tellRelayed'
+    }
+    return ARRIVAL[a.result!]
+  }
+
   function arrivalText(a: StoryAction | null, s: State): string {
-    const id: PatternId = !a ? 'start' : a.kind === 'ask' ? 'ask' : a.kind === 'verify' ? 'verify' : a.kind === 'letGo' ? 'letGo' : ARRIVAL[a.result!]
+    const id = arrivalPattern(a)
     const body = fill(patterns[id], textValues(a, s))
     if (possibleActions(world, s).length > 0) return body
     const end = endingOf(s)
@@ -1093,7 +1637,7 @@ function generateSingleStage(
     if (a.kind === 'ask') {
       return [{
         type: 'createEvent',
-        id: `${prefix}ask_${a.actor}_${a.target}`,
+        id: `${prefix}ask_${a.actor}_${a.target}${a.misheard ? '_mishear' : ''}`,
         name: `${name(a.actor)}が${name(a.target!)}に尋ねた`,
         properties: {
           asker: { defaultValue: a.actor },
@@ -1105,10 +1649,24 @@ function generateSingleStage(
     }
     const held = latest(world, from, a.actor)!
     const fact = held.fact
+    if (a.kind === 'lie') {
+      return [{
+        type: 'createEvent',
+        id: `${prefix}lie_${a.actor}_${a.target}`,
+        name: `${name(a.actor)}が${name(a.target!)}に嘘をついた`,
+        properties: {
+          speaker: { defaultValue: a.actor },
+          listener: { defaultValue: a.target! },
+          source_entity: { defaultValue: focus },
+          lie_mode: { defaultValue: a.lieMode ?? 'conceal' },
+          severity: { defaultValue: fact.severity },
+        },
+      }]
+    }
     if (a.kind === 'tell') {
       return [{
         type: 'createEvent',
-        id: `${prefix}tell_${a.actor}_${a.target}`,
+        id: `${prefix}tell_${a.actor}_${a.target}${a.misheard ? '_mishear' : ''}`,
         name: `${name(a.actor)}が${name(a.target!)}に話した`,
         properties: {
           speaker: { defaultValue: a.actor },
@@ -1142,7 +1700,7 @@ function generateSingleStage(
     }
     const letGoEffects: Effect[] = [{
       type: 'createEvent',
-      id: `${prefix}letgo_${a.actor}${held.sources.length ? `_heard_${held.sources.join('_')}` : ''}`,
+      id: `${prefix}letgo_${a.actor}${held.sources.length ? `_heard_${held.sources.map(sanitizeTokenForId).join('_')}` : ''}`,
       name: `${name(a.actor)}がそのままにした`,
       properties: { observer: { defaultValue: a.actor }, source_entity: { defaultValue: focus } },
     }]
@@ -1169,13 +1727,19 @@ function generateSingleStage(
     look: 'choiceLook',
     relook: 'choiceRelook',
     tell: 'choiceTell',
+    lie: 'choiceLie',
     ask: 'choiceAsk',
     verify: 'choiceVerify',
     letGo: 'choiceLetGo',
   }
 
   function choiceText(a: StoryAction, from: State): string {
-    return `${fill(patterns[CHOICE[a.kind]], textValues(a, from))} 〔蓋然 ${Math.round(a.probability * 100)}%〕`
+    const pat: PatternId = a.kind === 'tell' && a.misheard
+      ? 'choiceTellMishear'
+      : a.kind === 'ask' && a.misheard
+        ? 'choiceAskMishear'
+        : CHOICE[a.kind]
+    return `${fill(patterns[pat], textValues(a, from))} 〔蓋然 ${Math.round(a.probability * 100)}%〕`
   }
 
   function choiceFor(from: State, a: StoryAction, onMain: boolean): Choice {
@@ -1183,7 +1747,7 @@ function generateSingleStage(
     return {
       id: choiceIdOf(a),
       text: choiceText(a, from),
-      target: nodeFor(applyAction(from, a), a, onMain),
+      target: nodeFor(applyAction(from, a, comm), a, onMain),
       ...(conditions ? { conditions } : {}),
       effects: effectsOf(a, from),
     }
@@ -1200,7 +1764,7 @@ function generateSingleStage(
     const from = cursor
     nodes[cursorId].choices = kept.map((o) => choiceFor(from, o, o === main))
     scenes[cursorId] = { options: all, choices: Object.fromEntries(kept.map((o) => [o.key, choiceIdOf(o)])), main: main.key }
-    const next = applyAction(cursor, main)
+    const next = applyAction(cursor, main, comm)
     const nextId = nodeFor(next, main, true)
     mainLine.push({ from: cursorId, to: nextId, action: main, options: all })
     cursor = next
@@ -1281,7 +1845,8 @@ function generateSingleStage(
     endings: (['verified', 'faded', 'nothing'] as StoryEnding[])
       .map((ending) => ({ ending, probability: round(shares[ending]) }))
       .filter((e) => shares[e.ending] > 0),
-    statesExplored: space.memo.size,
+    searchMode: useBounded ? 'bounded' : 'exact',
+    statesExplored,
     truncated,
     nodeCount: Object.keys(nodes).length,
     warnings,
@@ -1339,6 +1904,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
       scene: { archetype: stage.archetype, present: stage.present, focus: stage.focus },
       intent: stage.intent ?? (i === stages.length - 1 ? premise.intent : undefined),
       wording: stageWording,
+      ...(premise.communication ? { communication: premise.communication } : {}),
     }
     const res = generateSingleStage(stagePremise, options, {
       stageId: stage.id,
@@ -1480,6 +2046,7 @@ export function generateStory(premise: StoryPremise, options: GenerateStoryOptio
     ...(premise.intent ? { intent: premise.intent } : {}),
     intentShare: compoundIntentShare,
     endings: compoundEndings,
+    searchMode: stageResults.some((r) => r.derivation.searchMode === 'bounded') ? 'bounded' : 'exact',
     statesExplored,
     truncated,
     nodeCount: Object.keys(nodes).length,
@@ -1508,6 +2075,9 @@ const BEAT_LABEL: Record<StoryBeat, string> = {
   dissolved: '聞いて見直し、違和感が消える',
   confirmed: '聞いて見直しても、違和感が残る',
   unmoved: '聞いて見直しても、気に留めない',
+  relayed: '又聞きが伝わる',
+  lied: '誰かが嘘をつく',
+  misheard: '誰かが聞き違える',
 }
 
 const FACTOR_TEXT: Record<WeightFactor['source'], (who: string, value: number) => string> = {
@@ -1515,6 +2085,8 @@ const FACTOR_TEXT: Record<WeightFactor['source'], (who: string, value: number) =
   severity: (who, v) => `${who}の違和感の強さ ${v}`,
   toldSeverity: (who, v) => `${who}から聞いた違和感の強さ ${v}`,
   listeners: (who, v) => `${who}がまだ話していない相手 ${v}人`,
+  lieTendency: (who, v) => `${who}の嘘の傾向 ${v}`,
+  mishearRate: (who, v) => `${who}の聞き違いやすさ ${v}`,
 }
 
 const FORMULA: Record<StoryActionKind, string> = {
@@ -1522,6 +2094,7 @@ const FORMULA: Record<StoryActionKind, string> = {
   relook: '知識の正確さ',
   ask: '相手の違和感の強さ × (1 − 知識の正確さ)',
   tell: '違和感の強さ ÷ まだ話していない相手の数',
+  lie: '違和感の強さ × 嘘の傾向 ÷ まだ話していない相手の数',
   verify: '違和感の強さ × 知識の正確さ',
   letGo: '(1 − 違和感の強さ) × (1 − 知識の正確さ)',
 }
@@ -1554,15 +2127,20 @@ const RELOOK_LABEL: Record<RelookResult, string> = {
 }
 
 function actionLabel(name: (id: string) => string, a: StoryAction): string {
+  const suffix = a.misheard ? '（聞き違い）' : a.relayed ? '（又聞き含む）' : ''
+  if (a.kind === 'lie') {
+    const modeText = a.lieMode === 'conceal' ? '隠す' : a.lieMode === 'exaggerate' ? '誇張する' : '偽る'
+    return `${name(a.actor)}が${name(a.target!)}に嘘をつく（${modeText}）`
+  }
   const arch = a.archetype ?? 'anomaly'
   if (arch === 'hazard') {
     if (a.kind === 'look') return `${name(a.actor)}が状況を読む → ${a.result === 'noticed' ? '危険を察知' : '問題なしと見る'}`
     if (a.kind === 'relook') return `${name(a.actor)}が進路を見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
     if (a.kind === 'tell') {
       const out = a.result === 'heard' ? 'まだ見ていない相手に伝わる' : a.result === 'shared' ? '警戒を共有する' : '危険認識が割れる'
-      return `${name(a.actor)}が${name(a.target!)}に警戒を伝える → ${out}`
+      return `${name(a.actor)}が${name(a.target!)}に警戒を伝える${suffix} → ${out}`
     }
-    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを聞く → 危険の根拠を聞く`
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを聞く${suffix} → 危険の根拠を聞く`
     if (a.kind === 'verify') return `${name(a.actor)}が対策して突破する`
     return `${name(a.actor)}が迂回を選ぶ`
   }
@@ -1571,9 +2149,9 @@ function actionLabel(name: (id: string) => string, a: StoryAction): string {
     if (a.kind === 'relook') return `${name(a.actor)}が条件を見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
     if (a.kind === 'tell') {
       const out = a.result === 'heard' ? 'まだ見ていない相手に伝わる' : a.result === 'shared' ? '評価が一致する' : '評価が割れる'
-      return `${name(a.actor)}が${name(a.target!)}に評価を共有する → ${out}`
+      return `${name(a.actor)}が${name(a.target!)}に評価を共有する${suffix} → ${out}`
     }
-    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを尋ねる → 相手の見立てを聞く`
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に見立てを尋ねる${suffix} → 相手の見立てを聞く`
     if (a.kind === 'verify') return `${name(a.actor)}が条件を詰めて合意する`
     return `${name(a.actor)}が取引を見送る`
   }
@@ -1582,9 +2160,9 @@ function actionLabel(name: (id: string) => string, a: StoryAction): string {
     if (a.kind === 'relook') return `${name(a.actor)}が証言を照らし合わせる → ${RELOOK_LABEL[a.result as RelookResult]}`
     if (a.kind === 'tell') {
       const out = a.result === 'heard' ? 'まだ聞いていない相手に伝わる' : a.result === 'shared' ? '矛盾点を共有する' : '見解が割れる'
-      return `${name(a.actor)}が${name(a.target!)}に食違いを伝える → ${out}`
+      return `${name(a.actor)}が${name(a.target!)}に食違いを伝える${suffix} → ${out}`
     }
-    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に詳しく尋ねる → 証言の根拠を聞く`
+    if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に詳しく尋ねる${suffix} → 証言の根拠を聞く`
     if (a.kind === 'verify') return `${name(a.actor)}が裏付けを記録する`
     return `${name(a.actor)}が聞き込みを切り上げる`
   }
@@ -1592,9 +2170,9 @@ function actionLabel(name: (id: string) => string, a: StoryAction): string {
   if (a.kind === 'relook') return `${name(a.actor)}が見直す → ${RELOOK_LABEL[a.result as RelookResult]}`
   if (a.kind === 'tell') {
     const out = a.result === 'heard' ? 'まだ見ていない相手に伝わる' : a.result === 'shared' ? '共通の話題になる' : '見方が食い違う'
-    return `${name(a.actor)}が${name(a.target!)}に話す → ${out}`
+    return `${name(a.actor)}が${name(a.target!)}に話す${suffix} → ${out}`
   }
-  if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に尋ねる → 相手の見方を聞く`
+  if (a.kind === 'ask') return `${name(a.actor)}が${name(a.target!)}に尋ねる${suffix} → 相手の見方を聞く`
   if (a.kind === 'verify') return `${name(a.actor)}が確かめる`
   return `${name(a.actor)}がそのままにする`
 }
@@ -1611,7 +2189,12 @@ function judgmentText(name: (id: string) => string, prop: (key: string) => strin
     ? `許容幅は ${n(f.tolerance)}`
     : f.ownTolerance === f.tolerance ? `許容幅は ${n(f.tolerance)} のまま` : `許容幅を ${n(f.ownTolerance)}→${n(f.tolerance)} に改めた`
   const judged = f.noticed ? `違和感（強さ ${f.severity}）` : '気に留めない'
-  return `${f.heardFrom.map(name).join('と')}の話を聞いて、${expected}、${tolerance}。幅 ${n(f.rangeMin)}〜${n(f.rangeMax)} に対して実際は ${n(f.actual)}（ずれ ${n(f.deviation)}）→ ${judged}`
+  const notes: string[] = []
+  if (f.relayedFrom?.length) notes.push(`又聞き: ${f.relayedFrom.map(name).join('・')}`)
+  if (f.liedBy?.length) notes.push(`嘘: ${f.liedBy.map(name).join('・')}`)
+  if (f.misheardFrom?.length) notes.push(`聞き違い: ${f.misheardFrom.map(name).join('・')}`)
+  const tagText = notes.length > 0 ? `〔${notes.join('／')}〕` : ''
+  return `${f.heardFrom.map(name).join('と')}の話を聞いて${tagText}、${expected}、${tolerance}。幅 ${n(f.rangeMin)}〜${n(f.rangeMax)} に対して実際は ${n(f.actual)}（ずれ ${n(f.deviation)}）→ ${judged}`
 }
 
 /** Wording for one action of a derivation, for screens that show why it was probable. */
@@ -1677,7 +2260,10 @@ export function describeDerivation(premise: StoryPremise, derivation: StoryDeriv
   lines.push('## この前提から起こりうる結末の割合', '')
   lines.push('| 結末 | 割合 |', '|---|---|')
   for (const e of derivation.endings) lines.push(`| ${ENDING_LABEL[e.ending]} | ${pct(e.probability)} |`)
-  lines.push('', `調べた状態 ${derivation.statesExplored}${derivation.truncated ? '（上限で打ち切り。割合は調べた範囲の値）' : ''}、物語の場面 ${derivation.nodeCount}。`)
+  const modeNote = derivation.searchMode === 'bounded'
+    ? '（近似: ビーム探索＋加重ロールアウトによる推定値）'
+    : derivation.truncated ? '（上限で打ち切り。割合は調べた範囲の値）' : ''
+  lines.push('', `調べた状態 ${derivation.statesExplored}${modeNote}、物語の場面 ${derivation.nodeCount}。`)
   if (derivation.warnings.length > 0) {
     lines.push('', '## 使えなかった前提', '')
     for (const w of derivation.warnings) lines.push(`- ${w}`)

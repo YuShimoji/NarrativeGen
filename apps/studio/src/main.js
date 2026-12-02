@@ -411,7 +411,7 @@ function wholeStoryHtml(d) {
   const intent = wants.length
     ? `<p class="sub">作者の意図: ${wants.map(esc).join('、')}。満たす展開は全体の ${pct(d.intentShare)}。主線はその中で最も蓋然なもの。</p>`
     : ''
-  return `<p class="sub">この前提から起こりうる展開すべてが行き着く結末の割合（調べた状態 ${d.statesExplored}${d.truncated ? '・上限で打ち切り' : ''}）</p>
+  return `<p class="sub">この前提から起こりうる展開すべてが行き着く結末の割合（調べた状態 ${d.statesExplored}${d.searchMode === 'bounded' ? '・近似（ビーム探索＋加重ロールアウト）' : ''}${d.truncated ? '・上限で打ち切り' : ''}）</p>
     <ul class="shares">${rows}</ul>${intent}`
 }
 

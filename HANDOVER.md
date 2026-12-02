@@ -4,7 +4,7 @@
 
 - 作者が物と人物の知識を一度定義すれば、エンジンが違和感・出来事・文章・選択肢の開閉を決定論で導き、作者がその判断を画面で確かめられる実験的な物語生成システム（原初設計「Entity中心のプロパティ駆動型ナラティブ生成」）。
 - Studioの現行サンプルは[藍布の耳](http://127.0.0.1:5185/?story=blue-selvedge)（証言と布の照合）、[潮待ちの石段](http://127.0.0.1:5185/?story=ebb-stair)（引き潮と運び道）、[六目の分銅](http://127.0.0.1:5185/?story=brass-weight)（人物の見込みから生成）、[砂岩の峡谷](http://127.0.0.1:5185/?story=sandstone-expedition)・[峡谷踏査](http://127.0.0.1:5185/?story=canyon-traverse-survey)（多段`stages`・環境・語彙スロット・アーキタイプ対応）。以前の25作は物語選択の「レガシーを開く…」にまとまり、[七人目の渡し賃](http://127.0.0.1:5185/?story=ash-ferry)などの直リンクも使える。
-- 制作画面の開発順: ①同じ試算を再生・編集 → ②物語を保存・再読込 → ③作者の意図と前提を保存・再読込。12/02 に Wave 2 受入と G0（`originality-spine-probe`）が pass となり、Wave 3A（経過数 `timeWindow`・変数演算 `modifyVariable`・性質名改名、`premise-draft` 本番化・第2段階見込み入力、`checkModel` 数値状態同一視、旧 Web Tester `apps/web-tester` 物理退役）まで完了。Studio が単一の制作・検証画面となり、次は **3B（前提生成の力学拡張）** または **3C（外部接続の実運用化）** へ進む。
+- 制作画面の開発順: ①同じ試算を再生・編集 → ②物語を保存・再読込 → ③作者の意図と前提を保存・再読込。12/02 に Wave 2 受入・G0・Wave 3A（Studio 完結と旧 Web Tester 退役）を完了し、続けて **Wave 3B（TS エンジン＋Studio：4人以上近似探索＋又聞き・嘘・聞き違い）** を実装・検証済み。次は **C# SDK（`PremiseStoryGenerator.cs`）の 3B 同期** または **Wave 3C（外部接続の実運用化）** へ進む。
 
 11月22日の再開依頼3点と規則整理の指示は[要求台帳](docs/USER_REQUEST_LEDGER.md)にある。成果は[制作ワークフロー SP-PIPE-001](docs/specs/pipeline-workflow.md)と[前提から物語を組む SP-PREMISE-001](docs/specs/premise-driven-story.md)。方式の採用はSP-PREMISE-001 4節、整理後の規則は[作業規則](docs/REPO_LOCAL_RULES.md)。
 11月21日の再構築（画面A「判断を横に添える」、ゲーム層の凍結、その場で編集）は[決定履歴](docs/governance/decision-log.md)と[SP-STUDIO-001](docs/specs/studio-rebuild.md)。
@@ -13,8 +13,8 @@
 
 | 対象 | 状態 | 起動・確認 |
 |---|---|---|
-| 前提から物語を組む | 前提ファイル → 物語のモデル＋導出の記録。違和感判定はエンジンが決め、行為6種・見込み更新・多段連鎖（`stages`）・環境（`world_env`）・語彙スロット（`{@slot}`）・初回/再訪描写（`[entity~]`）・アーキタイプ4種・骨格と表現の二層分離（`StoryExpressionLayer`）をTSとC# SDK双方に実装済み（方法は[SP-PREMISE-001](docs/specs/premise-driven-story.md)） | `npm run generate:story -- models/premises/brass-weight.json` → Studioの物語選択「六目の分銅（前提から生成）」「峡谷踏査（前提から生成）」。[導出の記録の見本](docs/samples/premise-story-cheeseburger-weight-review-ja.md) |
-| Studio（主画面） | 実行（本文＋判断の列＋道筋）、点検、その場で編集（範囲は[SP-STUDIO-001](docs/specs/studio-rebuild.md) 4・6節。`timeWindow`/`modifyVariable`/性質名改名・語彙スロット・会話テンプレート・表現保持再生成・`wp-ng-0.3` 非破壊反映・本番化済み前提入力を含む）。`models/`の物語は「保存」で元のJSONへ書き戻し、`models/generated/`は「写して育てる」で`models/examples/`へ写す。ルート `build:all`/`test` および CI `studio` ジョブに統合済み | `npm run dev:studio` → `http://127.0.0.1:5185/`、Studio試験は `npm run test:studio`（13件）、エンジン試験は `npm run test:engine`（418件） |
+| 前提から物語を組む | 前提ファイル → 物語のモデル＋導出の記録。違和感判定はエンジンが決め、行為種別・見込み更新・多段連鎖（`stages`）・環境（`world_env`）・語彙スロット（`{@slot}`）・初回/再訪描写（`[entity~]`）・アーキタイプ4種・二層分離（`StoryExpressionLayer`）に加え、TS版で4人以上自動近似探索（`bounded`）および `communication`（又聞き・嘘・聞き違い）を実装済み（C# SDK同期は次工程。方法は[SP-PREMISE-001](docs/specs/premise-driven-story.md)） | `npm run generate:story -- models/premises/brass-weight.json` → Studioの物語選択「六目の分銅（前提から生成）」「峡谷踏査（前提から生成）」。[導出の記録の見本](docs/samples/premise-story-cheeseburger-weight-review-ja.md) |
+| Studio（主画面） | 実行（本文＋判断の列＋道筋）、点検、その場で編集（範囲は[SP-STUDIO-001](docs/specs/studio-rebuild.md) 4・6節。`timeWindow`/`modifyVariable`/性質名改名・語彙スロット・会話テンプレート・表現保持再生成・`wp-ng-0.3` 非破壊反映・本番化済み前提入力＋3B伝達力学UIを含む）。`models/`の物語は「保存」で元のJSONへ書き戻し、`models/generated/`は「写して育てる」で`models/examples/`へ写す。ルート `build:all`/`test` および CI `studio` ジョブに統合済み | `npm run dev:studio` → `http://127.0.0.1:5185/`、Studio試験は `npm run test:studio`（14件）、エンジン試験は `npm run test:engine`（426件） |
 | エンジンの判断の記録 | 物の性質で選択肢が開閉し、証言などの出来事で条件付きの本文が変わる。Studioの判断欄には条件が変わった手数と操作、更新された出来事の値が出る。点検は待つ操作や証言の更新を含む道筋をたどる | [レシートの矛盾](http://127.0.0.1:5185/?story=originality-spine-probe)でミラに照合を頼み、台帳へ進む条件の出所を見る。[判断の仕様](docs/specs/studio-rebuild.md) |
 | 画面フレーム（SP-SCREEN-001） | TSとC# SDKが同じ経路から同じ画面情報を出す。UnityのEditor試遊とWritingPageのReaderで「藍布の耳」の固定経路を確認済み | `npm run check:screen-frames`、Studio試験、.NET試験（`ScreenFrameConformanceTests`）。[仕様](docs/specs/screen-frame.md) |
 | レガシー | 「閉館前の返却箱」は鍵の本数から生まれる選択を比べられる。「舞台の暗転」と「搬入口の荷箱」は三人が同じ証言を聞く前後を比べられる（旧 Web Tester は 12/02 退役・削除済み） | 「レガシーを開く…」で物語か「見本場面｜証言への反応を比べる」を選ぶ。[見本の仕様](docs/specs/premise-driven-story.md#3-試作の契約) |
@@ -36,15 +36,15 @@ WritingPageで書いた本文・話者・分岐をStudioで試遊し、原稿に
 
 画面比較には [藍布の耳のモデル](models/examples/blue-selvedge.json) と [固定の選択経路・期待フレーム](packages/tests/NarrativeGen.Tests/ScreenFrames/blue-selvedge.json) を使う。原稿の往復には [受付の分岐サンプル](docs/samples/writingpage/README.md) を使う。ゲームの進行・条件の正本はNarrativeGenのモデルJSONとランタイム。WritingPageは選んだ経路をReaderで表示し、ゲームの選択実行はStudio・Unityが受け持つ。
 
-## 次の焦点（Wave 3A 完了後）
+## 次の焦点（Wave 3B TS・Studio 完了後）
 
-12/02 に Wave 2・G0・Wave 3A（Studio 完結と旧 `apps/web-tester` 物理退役）を完了した。次の着手は user の選択待ち（3B または 3C）。
+12/02 に Wave 3B（TS エンジン＋Studio の4人以上近似探索および又聞き・嘘・聞き違い）を完了・検証した。次の着手は Unity C# SDK（`PremiseStoryGenerator.cs`）の 3B 同期または Wave 3C（外部接続の実運用化）。
 
 ## Residual work
 
 | 項目 | purpose / effect | requirements | state / owner | next move |
 |---|---|---|---|---|
-| 前提生成の拡張（3B） | 複数の物と場、時間の経過、又聞き・嘘・聞き違い、4人以上スケール対策 | user がどれを先にするか | next candidate / shared | user が選んだ拡張から着手 |
+| C# SDK 3B 同期 / 時間経過 | `PremiseStoryGenerator.cs` へ4人以上近似・伝達力学を同期（＋必要に応じ時間経過） | TS 式との整合 | next candidate / assistant | user 確認後に `PremiseStoryGenerator.cs` を更新 |
 | 外部接続の実運用化（3C） | Unity 配布 Player・VastCore・WritingPage 往復の実運用 | 各接続先の受け入れ | next candidate / shared | user 指示で着手 |
 | 点検の打ち切り緩和 | 数値が複合する物語（`trading`・`writer_tutorial`）でも全体を点検できる | `setVariable` 等の複合状態対策 | partial（6/8解消） / assistant | 必要時に追加改善 |
 | `docs/AUTHORING_GUIDE.md`の更新 | 旧Web Tester中心の手順を Studio・7工程へ合わせる | なし（行為と式は採用済み） | proposed / assistant | 約32KBの文書の全面更新になるため、別の作業単位で書く |

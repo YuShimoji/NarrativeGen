@@ -13,12 +13,47 @@ export function archetypeLabel(archetype) {
 }
 
 export const intentBeats = [
-  'noticed', 'missed', 'heard', 'shared', 'disagreement', 'letGo',
+  'noticed', 'missed', 'heard', 'relayed', 'lied', 'misheard', 'shared', 'disagreement', 'letGo',
   'verified', 'asked', 'realized', 'dissolved', 'confirmed', 'unmoved',
 ]
 export const intentEndings = ['verified', 'faded', 'nothing']
 
-export function makePremise({ title, thing, property, actual, people, include = [], ending, archetype }) {
+export function normalizeCommunication(communication) {
+  if (!communication || typeof communication !== 'object') return undefined
+  const out = {}
+  if (communication.hearsay?.enabled) {
+    const h = { enabled: true }
+    if (Number.isFinite(communication.hearsay.decay)) h.decay = communication.hearsay.decay
+    if (Number.isFinite(communication.hearsay.maxHops)) h.maxHops = communication.hearsay.maxHops
+    out.hearsay = h
+  }
+  if (communication.lies?.enabled) {
+    const l = { enabled: true }
+    if (['none', 'conceal', 'exaggerate'].includes(communication.lies.defaultMode)) {
+      l.defaultMode = communication.lies.defaultMode
+    }
+    if (Number.isFinite(communication.lies.defaultTendency)) l.defaultTendency = communication.lies.defaultTendency
+    if (Array.isArray(communication.lies.rules) && communication.lies.rules.length) {
+      l.rules = communication.lies.rules.map((r) => ({
+        character: String(r.character),
+        ...(r.property ? { property: String(r.property) } : {}),
+        mode: r.mode,
+        ...(Number.isFinite(r.claimedValue) ? { claimedValue: r.claimedValue } : {}),
+        ...(Number.isFinite(r.tendency) ? { tendency: r.tendency } : {}),
+      }))
+    }
+    out.lies = l
+  }
+  if (communication.mishearing?.enabled) {
+    const m = { enabled: true }
+    if (Number.isFinite(communication.mishearing.rate)) m.rate = communication.mishearing.rate
+    if (Number.isFinite(communication.mishearing.shiftFactor)) m.shiftFactor = communication.mishearing.shiftFactor
+    out.mishearing = m
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+export function makePremise({ title, thing, property, actual, people, include = [], ending, archetype, communication }) {
   const premise = {
     title: title || `${thing}の${property}`,
     entities: { [customFocus]: {
@@ -43,6 +78,8 @@ export function makePremise({ title, thing, property, actual, people, include = 
   if (include.length || ending) {
     premise.intent = { ...(include.length ? { include } : {}), ...(ending ? { ending } : {}) }
   }
+  const cleanComm = normalizeCommunication(communication)
+  if (cleanComm) premise.communication = cleanComm
   return premise
 }
 
@@ -67,8 +104,9 @@ export function makeMultiPremise({
   nextProperty,
   nextActual,
   continueOn = 'verified',
+  communication,
 }) {
-  const premise = makePremise({ title, thing, property, actual, people, include, ending })
+  const premise = makePremise({ title, thing, property, actual, people, include, ending, communication })
   const present = premise.scene.present
   if (environmentKey) {
     const num = Number(environmentValue)
@@ -161,7 +199,38 @@ export function readPremiseFile(premise) {
       || accuracy < 0 || accuracy > 1 || tolerance < 0) throw invalid()
     return { id, name, domain, accuracy, tolerance, expected }
   })
-  const fields = { title, thing, property, actual, people, include, ending }
+  let communication
+  if ('communication' in premise) {
+    if (!isPlainObject(premise.communication)) throw invalid()
+    const c = premise.communication
+    if (c.hearsay !== undefined) {
+      if (!isPlainObject(c.hearsay) || c.hearsay.enabled !== true) throw invalid()
+      if (c.hearsay.decay !== undefined && (!Number.isFinite(c.hearsay.decay) || c.hearsay.decay <= 0 || c.hearsay.decay > 1)) throw invalid()
+      if (c.hearsay.maxHops !== undefined && (!Number.isInteger(c.hearsay.maxHops) || c.hearsay.maxHops < 1)) throw invalid()
+    }
+    if (c.lies !== undefined) {
+      if (!isPlainObject(c.lies) || c.lies.enabled !== true) throw invalid()
+      if (c.lies.defaultMode !== undefined && !['none', 'conceal', 'exaggerate'].includes(c.lies.defaultMode)) throw invalid()
+      if (c.lies.defaultTendency !== undefined && (!Number.isFinite(c.lies.defaultTendency) || c.lies.defaultTendency < 0 || c.lies.defaultTendency > 1)) throw invalid()
+      if (c.lies.rules !== undefined) {
+        if (!Array.isArray(c.lies.rules)) throw invalid()
+        for (const r of c.lies.rules) {
+          if (!isPlainObject(r) || !isText(r.character) || !['none', 'conceal', 'exaggerate', 'custom'].includes(r.mode)) throw invalid()
+          if (r.claimedValue !== undefined && !Number.isFinite(r.claimedValue)) throw invalid()
+          if (r.tendency !== undefined && (!Number.isFinite(r.tendency) || r.tendency < 0 || r.tendency > 1)) throw invalid()
+        }
+      }
+    }
+    if (c.mishearing !== undefined) {
+      if (!isPlainObject(c.mishearing) || c.mishearing.enabled !== true) throw invalid()
+      if (c.mishearing.rate !== undefined && (!Number.isFinite(c.mishearing.rate) || c.mishearing.rate < 0 || c.mishearing.rate > 1)) throw invalid()
+      if (c.mishearing.shiftFactor !== undefined && (!Number.isFinite(c.mishearing.shiftFactor) || c.mishearing.shiftFactor < 0)) throw invalid()
+    }
+    communication = normalizeCommunication(c)
+    if (!communication) throw invalid()
+  }
+
+  const fields = { title, thing, property, actual, people, include, ending, ...(communication ? { communication } : {}) }
 
   if (!('stages' in premise)) {
     if (orderedJson(premise) !== orderedJson(makePremise(fields))) throw invalid()

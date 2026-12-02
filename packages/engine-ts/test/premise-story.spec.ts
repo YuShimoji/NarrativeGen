@@ -389,3 +389,212 @@ describe('premise-story (SP-PREMISE-001)', { timeout: 30_000 }, () => {
     expect(merged.paraphraseLexicon!.gorge_gust).toEqual(['手書き修正された突風描写'])
   })
 })
+
+function makeNPeoplePremise(count: number): StoryPremise {
+  const characters: StoryPremise['characters'] = {}
+  const beliefs: StoryPremise['beliefs'] = []
+  const present: string[] = []
+  for (let i = 1; i <= count; i++) {
+    const id = `p${i}`
+    present.push(id)
+    const acc = Number((0.9 - ((i - 1) % 4) * 0.15).toFixed(2))
+    const tol = Number((0.05 + ((i - 1) % 4) * 0.12).toFixed(2))
+    const exp = i % 2 === 1 ? 10 : 12
+    characters[id] = { id, name: `人物${i}`, knowledgeProfiles: [{ domain: 'craft', accuracy: acc, tolerance: tol }] }
+    beliefs.push({ character: id, entity: 'item', domain: 'craft', expectations: { weight: exp } })
+  }
+  return {
+    title: `${count}人前提`,
+    entities: {
+      item: { id: 'item', name: '分銅', properties: { weight: { key: 'weight', type: 'number', defaultValue: 12 } } },
+    },
+    characters,
+    beliefs,
+    scene: { present, focus: 'item' },
+    intent: { include: ['shared'] },
+    wording: { propertyNames: { weight: '重さ' } },
+  }
+}
+
+describe('Wave 3B: 4+ scaling and hearsay/lie/mishearing', { timeout: 30_000 }, () => {
+  it.each([4, 6, 8])('S-2/S-3/S-5: scales to %d people under 1s deterministically and passes runtime checks', (count) => {
+    const premise = makeNPeoplePremise(count)
+    const t0 = performance.now()
+    const run1 = generateStory(premise)
+    const elapsedMs = performance.now() - t0
+    const run2 = generateStory(premise)
+
+    expect(elapsedMs).toBeLessThan(1000)
+    expect(run1).toEqual(run2)
+    expect(run1.derivation.searchMode).toBe('bounded')
+    expect(run1.derivation.mainLine.length).toBeGreaterThan(0)
+
+    clearSessionCaches()
+    loadModel(structuredClone(run1.model))
+    const check = checkModel(run1.model)
+    expect(check.missingTargets).toEqual([])
+    expect(check.stuck).toEqual([])
+    expect(check.unresolvedRefs).toEqual([])
+    expect(check.errors).toEqual([])
+
+    let session = startSession(run1.model)
+    for (const step of run1.derivation.mainLine) {
+      expect(session.nodeId).toBe(step.from)
+      const choiceId = step.action.key.replace(/[:>]/g, '_')
+      expect(getAvailableChoices(session, run1.model).map((c) => c.id)).toContain(choiceId)
+      session = applyChoice(session, run1.model, choiceId)
+      expect(session.nodeId).toBe(step.to)
+      if (step.action.kind === 'look' || step.action.kind === 'relook') {
+        const event = session.events[step.action.eventId!]
+        expect(Boolean(event)).toBe(step.action.perception!.noticed)
+      }
+    }
+    expect(getAvailableChoices(session, run1.model)).toEqual([])
+  })
+
+  it('S-4: bounded mode approximates exact ending shares within 5% and hits intent', () => {
+    const premise = readPremise('cheeseburger-weight-hearsay')
+    const exact = generateStory(premise, { searchMode: 'exact' })
+    const bounded = generateStory(premise, { searchMode: 'bounded', rollouts: 3000 })
+    expect(bounded.derivation.searchMode).toBe('bounded')
+    for (const e of exact.derivation.endings) {
+      const approx = bounded.derivation.endings.find((x) => x.ending === e.ending)?.probability ?? 0
+      expect(Math.abs(approx - e.probability)).toBeLessThanOrEqual(0.05)
+    }
+    const beats = bounded.derivation.mainLine.map((s) => s.action.result)
+    expect(beats).toEqual(expect.arrayContaining(['realized', 'dissolved']))
+  })
+
+  it('C-2: hearsay relays hop-2 accounts with decay and prioritizes direct hearing', () => {
+    const makeHearsay = (decay: number): StoryPremise => ({
+      title: '又聞き',
+      entities: { obj: { id: 'obj', name: '計測器', properties: { level: { key: 'level', type: 'number', defaultValue: 120 } } } },
+      characters: {
+        a: { id: 'a', name: 'A', knowledgeProfiles: [{ domain: 'd', accuracy: 0.9, tolerance: 0.05 }] },
+        b: { id: 'b', name: 'B', knowledgeProfiles: [{ domain: 'd', accuracy: 0.5, tolerance: 0.08 }] },
+        c: { id: 'c', name: 'C', knowledgeProfiles: [{ domain: 'd', accuracy: 0.9, tolerance: 0.05 }] },
+      },
+      beliefs: [
+        { character: 'a', entity: 'obj', domain: 'd', expectations: { level: 100 } },
+        { character: 'b', entity: 'obj', domain: 'd', expectations: { level: 115 } },
+        { character: 'c', entity: 'obj', domain: 'd', expectations: { level: 118 } },
+      ],
+      scene: { present: ['a', 'b', 'c'], focus: 'obj' },
+      intent: { include: ['relayed', 'realized'] },
+      communication: { hearsay: { enabled: true, decay, maxHops: 2 } },
+    })
+    const lowDecay = generateStory(makeHearsay(0.1))
+    const highDecay = generateStory(makeHearsay(0.9))
+    expect(lowDecay.derivation.warnings).toEqual([])
+    expect(lowDecay.derivation.mainLine.some((s) => s.action.relayed)).toBe(true)
+    const relayedFacts = (d: typeof lowDecay.derivation) =>
+      Object.values(d.scenes).flatMap((sc) => sc.options).filter((o) => (o.perception?.relayedFrom?.length ?? 0) > 0)
+    const fLow = relayedFacts(lowDecay.derivation).find((o) => o.actor === 'b' && o.perception?.heardFrom?.includes('c'))
+    const fHigh = relayedFacts(highDecay.derivation).find((o) => o.actor === 'b' && o.perception?.heardFrom?.includes('c'))
+    expect(fLow).toBeDefined()
+    expect(fHigh).toBeDefined()
+    expect(fHigh!.perception!.expected).toBeGreaterThan(fLow!.perception!.expected)
+  })
+
+  it('C-3: lies support conceal/exaggerate/defaultMode and flip relook outcomes', () => {
+    const concealPremise: StoryPremise = {
+      title: '隠蔽の嘘',
+      entities: { box: { id: 'box', name: '箱', properties: { weight: { key: 'weight', type: 'number', defaultValue: 100 } } } },
+      characters: {
+        a: { id: 'a', name: 'A', knowledgeProfiles: [{ domain: 'd', accuracy: 0.9, tolerance: 0.05 }] },
+        b: { id: 'b', name: 'B', knowledgeProfiles: [{ domain: 'd', accuracy: 0.4, tolerance: 0.25 }] },
+      },
+      beliefs: [
+        { character: 'a', entity: 'box', domain: 'd', expectations: { weight: 60 } },
+        { character: 'b', entity: 'box', domain: 'd', expectations: { weight: 70 } },
+      ],
+      scene: { present: ['a', 'b'], focus: 'box' },
+      intent: { include: ['lied', 'dissolved'] },
+      communication: {
+        lies: {
+          enabled: true,
+          rules: [{ character: 'a', mode: 'conceal', tendency: 0.8 }],
+        },
+      },
+    }
+    const conceal = generateStory(concealPremise)
+    expect(conceal.derivation.mainLine.some((s) => s.action.kind === 'lie')).toBe(true)
+    expect(conceal.derivation.mainLine.some((s) => s.action.result === 'dissolved')).toBe(true)
+    const lieOption = conceal.derivation.mainLine.flatMap((s) => s.options).find((o) => o.kind === 'lie')
+    expect(lieOption).toBeDefined()
+    expect(explainAction(concealPremise, lieOption!).label).toContain('嘘をつく')
+
+    const defaultModePremise: StoryPremise = {
+      ...concealPremise,
+      beliefs: [
+        { character: 'a', entity: 'box', domain: 'd', expectations: { weight: 60 } },
+        { character: 'b', entity: 'box', domain: 'd', expectations: { weight: 95 } },
+      ],
+      intent: { include: ['lied', 'realized'] },
+      communication: {
+        lies: { enabled: true, defaultMode: 'exaggerate', defaultTendency: 0.7 },
+      },
+    }
+    const exag = generateStory(defaultModePremise)
+    expect(exag.derivation.mainLine.some((s) => s.action.kind === 'lie' && s.action.lieMode === 'exaggerate')).toBe(true)
+    expect(exag.derivation.mainLine.some((s) => s.action.result === 'realized')).toBe(true)
+  })
+
+  it('C-4: mishearing scales with 1-accuracy, never triggers at accuracy=1, and shifts perception', () => {
+    const perfectListener: StoryPremise = {
+      title: '聞き違いなし',
+      entities: { p: { id: 'p', name: '瓶', properties: { mass: { key: 'mass', type: 'number', defaultValue: 100 } } } },
+      characters: {
+        a: { id: 'a', name: 'A', knowledgeProfiles: [{ domain: 'd', accuracy: 0.9, tolerance: 0.05 }] },
+        b: { id: 'b', name: 'B', knowledgeProfiles: [{ domain: 'd', accuracy: 1.0, tolerance: 0.1 }] },
+      },
+      beliefs: [
+        { character: 'a', entity: 'p', domain: 'd', expectations: { mass: 70 } },
+        { character: 'b', entity: 'p', domain: 'd', expectations: { mass: 100 } },
+      ],
+      scene: { present: ['a', 'b'], focus: 'p' },
+      communication: { mishearing: { enabled: true, rate: 0.8, shiftFactor: 0.5 } },
+    }
+    const noMishear = generateStory(perfectListener)
+    const allOpts = Object.values(noMishear.derivation.scenes).flatMap((s) => s.options)
+    expect(allOpts.some((o) => o.misheard)).toBe(false)
+
+    const fallibleListener: StoryPremise = {
+      ...perfectListener,
+      characters: {
+        ...perfectListener.characters,
+        b: { id: 'b', name: 'B', knowledgeProfiles: [{ domain: 'd', accuracy: 0.2, tolerance: 0.1 }] },
+      },
+      beliefs: [
+        { character: 'a', entity: 'p', domain: 'd', expectations: { mass: 90 } },
+        { character: 'b', entity: 'p', domain: 'd', expectations: { mass: 100 } },
+      ],
+      intent: { include: ['misheard', 'realized'] },
+    }
+    const misheardRes = generateStory(fallibleListener)
+    expect(misheardRes.derivation.mainLine.some((s) => s.action.misheard)).toBe(true)
+    expect(misheardRes.derivation.mainLine.some((s) => (s.action.perception?.misheardFrom?.length ?? 0) > 0)).toBe(true)
+    expect(misheardRes.derivation.mainLine.some((s) => s.action.result === 'realized')).toBe(true)
+  })
+
+  it('C-5: combined 4-person + hearsay + lies + mishearing generates valid, replayable model', () => {
+    const combined: StoryPremise = {
+      ...makeNPeoplePremise(4),
+      intent: { include: ['lied', 'misheard'] },
+      communication: {
+        hearsay: { enabled: true, decay: 0.5, maxHops: 2 },
+        lies: { enabled: true, defaultMode: 'conceal', defaultTendency: 0.4 },
+        mishearing: { enabled: true, rate: 0.6, shiftFactor: 0.3 },
+      },
+    }
+    const res = generateStory(combined)
+    expect(res.derivation.searchMode).toBe('bounded')
+    clearSessionCaches()
+    loadModel(structuredClone(res.model))
+    const check = checkModel(res.model)
+    expect(check.missingTargets).toEqual([])
+    expect(check.stuck).toEqual([])
+    expect(check.unresolvedRefs).toEqual([])
+    expect(check.errors).toEqual([])
+  })
+})

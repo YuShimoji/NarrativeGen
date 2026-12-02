@@ -75,6 +75,24 @@
               <label>次の場へ進むきっかけ<select name="continue-on"><option value="verified">確かめた後（verified）</option><option value="faded">流れた後（faded）</option></select></label>
             </div>
           </details>
+          <details id="draft-comm" class="card draft-card draft-intent" hidden>
+            <summary>伝達・力学（任意：又聞き・嘘・聞き違い）</summary>
+            <div class="draft-thing-fields">
+              <label><input type="checkbox" name="comm-hearsay" id="draft-comm-hearsay" /> 又聞きを有効にする</label>
+              <label>減衰率<input name="comm-hearsay-decay" type="number" min="0.05" max="1" step="0.05" value="0.5" /></label>
+              <label>最大ホップ数<input name="comm-hearsay-hops" type="number" min="1" max="5" step="1" value="2" /></label>
+            </div>
+            <div class="draft-thing-fields">
+              <label><input type="checkbox" name="comm-lies" id="draft-comm-lies" /> 嘘を有効にする</label>
+              <label>既定の嘘モード<select name="comm-lies-mode"><option value="none">既定なし（none）</option><option value="conceal" selected>隠す（conceal）</option><option value="exaggerate">誇張する（exaggerate）</option></select></label>
+              <label>嘘の傾向<input name="comm-lies-tendency" type="number" min="0" max="1" step="0.05" value="0.5" /></label>
+            </div>
+            <div class="draft-thing-fields">
+              <label><input type="checkbox" name="comm-mishearing" id="draft-comm-mishearing" /> 聞き違いを有効にする</label>
+              <label>聞き違い率<input name="comm-mishearing-rate" type="number" min="0" max="1" step="0.05" value="0.5" /></label>
+              <label>ズレ幅<input name="comm-mishearing-shift" type="number" min="0" max="1" step="0.05" value="0.25" /></label>
+            </div>
+          </details>
           <button type="button" id="draft-save-premise" class="btn draft-save-premise" hidden>前提を保存</button>
         </form>
         <aside class="card draft-card draft-result" aria-labelledby="draft-result-title">
