@@ -144,6 +144,80 @@ namespace NarrativeGen
         public string? TransitionText { get; set; }
     }
 
+    /// <summary>Per-character or per-property lie behavior rule.</summary>
+    public sealed class PremiseLieRule
+    {
+        [JsonProperty("character")]
+        public string Character { get; set; } = string.Empty;
+
+        [JsonProperty("property")]
+        public string? Property { get; set; }
+
+        [JsonProperty("mode")]
+        public string Mode { get; set; } = "none";
+
+        [JsonProperty("claimedValue")]
+        public double? ClaimedValue { get; set; }
+
+        [JsonProperty("tendency")]
+        public double? Tendency { get; set; }
+    }
+
+    /// <summary>Hearsay mechanics configuration.</summary>
+    public sealed class PremiseHearsayOptions
+    {
+        [JsonProperty("enabled")]
+        public bool Enabled { get; set; }
+
+        [JsonProperty("decay")]
+        public double? Decay { get; set; }
+
+        [JsonProperty("maxHops")]
+        public int? MaxHops { get; set; }
+    }
+
+    /// <summary>Lie mechanics configuration.</summary>
+    public sealed class PremiseLiesOptions
+    {
+        [JsonProperty("enabled")]
+        public bool Enabled { get; set; }
+
+        [JsonProperty("defaultMode")]
+        public string? DefaultMode { get; set; }
+
+        [JsonProperty("defaultTendency")]
+        public double? DefaultTendency { get; set; }
+
+        [JsonProperty("rules")]
+        public List<PremiseLieRule>? Rules { get; set; }
+    }
+
+    /// <summary>Mishearing mechanics configuration.</summary>
+    public sealed class PremiseMishearingOptions
+    {
+        [JsonProperty("enabled")]
+        public bool Enabled { get; set; }
+
+        [JsonProperty("rate")]
+        public double? Rate { get; set; }
+
+        [JsonProperty("shiftFactor")]
+        public double? ShiftFactor { get; set; }
+    }
+
+    /// <summary>Optional communication mechanics (hearsay, lies, mishearing).</summary>
+    public sealed class PremiseCommunication
+    {
+        [JsonProperty("hearsay")]
+        public PremiseHearsayOptions? Hearsay { get; set; }
+
+        [JsonProperty("lies")]
+        public PremiseLiesOptions? Lies { get; set; }
+
+        [JsonProperty("mishearing")]
+        public PremiseMishearingOptions? Mishearing { get; set; }
+    }
+
     /// <summary>Input premise specification matching engine-ts <c>StoryPremise</c>.</summary>
     public sealed class StoryPremise
     {
@@ -168,6 +242,9 @@ namespace NarrativeGen
         [JsonProperty("wording")]
         public PremiseWording? Wording { get; set; }
 
+        [JsonProperty("communication")]
+        public PremiseCommunication? Communication { get; set; }
+
         [JsonProperty("environment")]
         public Dictionary<string, object>? Environment { get; set; }
 
@@ -188,6 +265,9 @@ namespace NarrativeGen
         public int Alternatives { get; set; } = 2;
         public double MinProbability { get; set; } = 0.1;
         public int MaxStates { get; set; } = 200000;
+        public string SearchMode { get; set; } = "auto";
+        public int BeamWidth { get; set; } = 48;
+        public int Rollouts { get; set; } = 500;
     }
 
     /// <summary>One engine perception judgment for a character and entity.</summary>
@@ -208,6 +288,9 @@ namespace NarrativeGen
         public bool Noticed { get; set; }
         public int Severity { get; set; }
         public List<string>? HeardFrom { get; set; }
+        public List<string>? RelayedFrom { get; set; }
+        public List<string>? LiedBy { get; set; }
+        public List<string>? MisheardFrom { get; set; }
         public double? OwnExpected { get; set; }
         public double? OwnTolerance { get; set; }
     }
@@ -229,6 +312,12 @@ namespace NarrativeGen
         public string Actor { get; set; } = string.Empty;
         public string? Target { get; set; }
         public string? Result { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? Relayed { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? Misheard { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string? LieMode { get; set; }
         public double Weight { get; set; }
         public double Probability { get; set; }
         public PerceptionFact? Perception { get; set; }
@@ -266,6 +355,7 @@ namespace NarrativeGen
         public StoryIntent? Intent { get; set; }
         public double IntentShare { get; set; }
         public List<EndingShare> Endings { get; set; } = new();
+        public string SearchMode { get; set; } = "exact";
         public int StatesExplored { get; set; }
         public bool Truncated { get; set; }
         public int NodeCount { get; set; }
@@ -287,7 +377,8 @@ namespace NarrativeGen
         private static readonly string[] Beats =
         {
             "noticed", "missed", "heard", "shared", "disagreement", "letGo",
-            "verified", "asked", "realized", "dissolved", "confirmed", "unmoved"
+            "verified", "asked", "realized", "dissolved", "confirmed", "unmoved",
+            "relayed", "lied", "misheard"
         };
 
         private static readonly Dictionary<string, string> DefaultPatterns = new(StringComparer.Ordinal)
@@ -298,7 +389,11 @@ namespace NarrativeGen
             ["tellHeard"] = "{actor}は{target}に、[{focus}]の{property}が思っていたのと違うと話す。{target}はまだそれを見ていない。",
             ["tellShared"] = "{actor}は{target}に、[{focus}]の{property}が思っていたのと違うと話す。{target}も同じ違和感を覚えていた。二人に共通の話題ができる。",
             ["tellDisagreement"] = "{actor}は{target}に、[{focus}]の{property}が思っていたのと違うと話す。{target}は自分で見て何も気に留めなかった。二人の見方は食い違う。",
+            ["tellRelayed"] = "{actor}は{target}に、人づてに聞いた話も含めて[{focus}]の{property}が思っていたのと違うと話す。",
+            ["tellMisheard"] = "{actor}は{target}に[{focus}]の{property}について話すが、{target}は数値を聞き違える。",
+            ["lie"] = "{actor}は{target}に、[{focus}]の{property}について事実と違う説明をする。",
             ["ask"] = "{actor}は{target}に、[{focus}]のどこが気になるのかを尋ねる。{target}は、{property}が思っていたのと違うと答える。",
+            ["askMisheard"] = "{actor}は{target}に[{focus}]のどこが気になるのか尋ねるが、{target}の説明の数値を聞き違える。",
             ["relookRealized"] = "{actor}は{heardFrom}の話を踏まえて、[{focus}]をもう一度見る。{property}は[{noticeEvent}.expected_value]のはず。実際は[{noticeEvent}.actual_value]。今度は{actor}も違和感を覚える。",
             ["relookDissolved"] = "{actor}は{heardFrom}の話を踏まえて、[{focus}]をもう一度見る。実際の[{focus}.{propertyKey}]は、改めた見込みの幅に収まる。{actor}の違和感は消える。",
             ["relookConfirmed"] = "{actor}は{heardFrom}の話を踏まえて、[{focus}]をもう一度見る。{property}は[{noticeEvent}.expected_value]のはず。実際は[{noticeEvent}.actual_value]。{actor}の違和感は残る。",
@@ -310,7 +405,10 @@ namespace NarrativeGen
             ["endNothing"] = "誰も違和感を覚えなかった。この前提からは出来事が起きない。",
             ["choiceLook"] = "{actor}が見る",
             ["choiceTell"] = "{actor}が{target}に話す",
+            ["choiceTellMishear"] = "{actor}が{target}に話す（聞き違い）",
+            ["choiceLie"] = "{actor}が{target}にごまかして話す",
             ["choiceAsk"] = "{actor}が{target}に尋ねる",
+            ["choiceAskMishear"] = "{actor}が{target}に尋ねる（聞き違い）",
             ["choiceRelook"] = "{actor}が見直す",
             ["choiceVerify"] = "{actor}が確かめる",
             ["choiceLetGo"] = "{actor}がそのままにする",
@@ -583,6 +681,7 @@ namespace NarrativeGen
                     Scene = new PremiseScene { Archetype = stage.Archetype, Present = stage.Present, Focus = stage.Focus },
                     Intent = stage.Intent ?? (i == stages.Count - 1 ? premise.Intent : null),
                     Wording = mergedWording,
+                    Communication = premise.Communication,
                 };
                 var res = GenerateSingleStage(stagePremise, options, new StagePrefixOptions(stage.Id, stage.Place, stage.Speaker, stage.Archetype));
                 stageResults.Add(res);
@@ -761,6 +860,7 @@ namespace NarrativeGen
                 Intent = premise.Intent,
                 IntentShare = compoundIntentShare,
                 Endings = compoundEndings,
+                SearchMode = stageResults.Any(r => r.Derivation.SearchMode == "bounded") ? "bounded" : "exact",
                 StatesExplored = statesExplored,
                 Truncated = truncated,
                 NodeCount = nodes.Count,
@@ -886,6 +986,154 @@ namespace NarrativeGen
             public StoryAction? BestAction;
         }
 
+        private sealed class ParsedSource
+        {
+            public string Id = string.Empty;
+            public string Kind = "direct";
+            public int Hop = 1;
+        }
+
+        private sealed class BeamNode
+        {
+            public SimState State = new();
+            public string Key = string.Empty;
+            public int Mask;
+            public double LogProb;
+            public List<StoryAction> Path = new();
+        }
+
+        private static ParsedSource ParseSourceToken(string token)
+        {
+            var atIdx = token.IndexOf('@');
+            if (atIdx != -1)
+            {
+                int.TryParse(token.Substring(atIdx + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedHop);
+                return new ParsedSource { Id = token.Substring(0, atIdx), Kind = "relayed", Hop = parsedHop > 0 ? parsedHop : 2 };
+            }
+            if (token.EndsWith("~lie", StringComparison.Ordinal))
+                return new ParsedSource { Id = token.Substring(0, token.Length - 4), Kind = "lie", Hop = 1 };
+            if (token.EndsWith("~mishear", StringComparison.Ordinal))
+                return new ParsedSource { Id = token.Substring(0, token.Length - 8), Kind = "mishear", Hop = 1 };
+            return new ParsedSource { Id = token, Kind = "direct", Hop = 1 };
+        }
+
+        private static string SanitizeTokenForId(string token) => token.Replace("@", "_r").Replace("~", "_");
+
+        private static bool HasHeardDirect(List<string> tokens, string speakerId)
+        {
+            foreach (var t in tokens)
+            {
+                var ps = ParseSourceToken(t);
+                if (ps.Id == speakerId && ps.Kind != "relayed") return true;
+            }
+            return false;
+        }
+
+        private static double? ResolveNumericProp(Dictionary<string, Entity> entities, string entityId, string propKey)
+        {
+            var prop = Entity.ResolveProperty(entities, entityId, propKey);
+            if (prop != null && RuntimeNumber.TryRead(prop.DefaultValue, out var val)) return val;
+            return null;
+        }
+
+        private static PremiseLieRule? ResolveLieRule(PremiseCommunication? comm, string actorId, string? propertyKey)
+        {
+            if (comm?.Lies == null || !comm.Lies.Enabled) return null;
+            var rules = comm.Lies.Rules;
+            PremiseLieRule? specific = null;
+            PremiseLieRule? general = null;
+            if (rules != null)
+            {
+                foreach (var r in rules)
+                {
+                    if (r.Character != actorId) continue;
+                    if (!string.IsNullOrEmpty(propertyKey) && r.Property == propertyKey && specific == null)
+                        specific = r;
+                    else if (string.IsNullOrEmpty(r.Property) && general == null)
+                        general = r;
+                }
+            }
+            var matched = specific ?? general;
+            if (matched != null) return matched.Mode == "none" ? null : matched;
+            var def = comm.Lies.DefaultMode;
+            if (!string.IsNullOrEmpty(def) && def != "none")
+            {
+                return new PremiseLieRule
+                {
+                    Character = actorId,
+                    Mode = def!,
+                    Tendency = comm.Lies.DefaultTendency ?? 0.5,
+                };
+            }
+            return null;
+        }
+
+        private static List<string> RelayedTokensFor(
+            List<string> speakerTokens,
+            string listenerId,
+            List<string> listenerTokens,
+            int maxHops)
+        {
+            var outList = new List<string>();
+            var listenerParsed = listenerTokens.Select(ParseSourceToken).ToList();
+            foreach (var raw in speakerTokens)
+            {
+                var ps = ParseSourceToken(raw);
+                if (ps.Id == listenerId) continue;
+                if (ps.Kind != "direct" && ps.Kind != "relayed") continue;
+                var nextHop = ps.Hop + 1;
+                if (nextHop > maxHops) continue;
+                var existing = listenerParsed.FirstOrDefault(x => x.Id == ps.Id);
+                if (existing != null && (existing.Kind != "relayed" || existing.Hop <= nextHop)) continue;
+                outList.Add($"{ps.Id}@{nextHop}");
+            }
+            return outList;
+        }
+
+        private static Dictionary<string, List<string>> WithSourceToken(
+            Dictionary<string, List<string>> src,
+            string listener,
+            string token)
+        {
+            var incoming = ParseSourceToken(token);
+            if (incoming.Id == listener) return src;
+            var had = src.TryGetValue(listener, out var list) ? new List<string>(list) : new List<string>();
+            var idx = -1;
+            for (int i = 0; i < had.Count; i++)
+            {
+                if (ParseSourceToken(had[i]).Id == incoming.Id) { idx = i; break; }
+            }
+            if (idx == -1)
+            {
+                var next = new Dictionary<string, List<string>>(src);
+                had.Add(token);
+                had.Sort(StringComparer.Ordinal);
+                next[listener] = had;
+                return next;
+            }
+            var existing = ParseSourceToken(had[idx]);
+            if (existing.Kind != "relayed") return src;
+            if (incoming.Kind != "relayed" || incoming.Hop < existing.Hop)
+            {
+                var next = new Dictionary<string, List<string>>(src);
+                had[idx] = token;
+                had.Sort(StringComparer.Ordinal);
+                next[listener] = had;
+                return next;
+            }
+            return src;
+        }
+
+        private static Dictionary<string, List<string>> WithSourceTokens(
+            Dictionary<string, List<string>> src,
+            string listener,
+            IEnumerable<string> tokens)
+        {
+            var next = src;
+            foreach (var t in tokens) next = WithSourceToken(next, listener, t);
+            return next;
+        }
+
         private static GeneratedStory GenerateSingleStage(
             StoryPremise premise,
             GenerateStoryOptions options,
@@ -941,6 +1189,10 @@ namespace NarrativeGen
                 });
             }
 
+            var comm = premise.Communication;
+            var decay = Math.Max(0.01, Math.Min(1.0, comm?.Hearsay?.Decay ?? 0.5));
+            var shiftFactor = Math.Max(0.0, comm?.Mishearing?.ShiftFactor ?? 0.25);
+
             var byId = people.ToDictionary(p => p.Id);
             var viewCache = people.ToDictionary(p => p.Id, _ => new Dictionary<string, View?>(StringComparer.Ordinal));
             var actionsCache = new Dictionary<string, List<StoryAction>>(StringComparer.Ordinal);
@@ -948,10 +1200,23 @@ namespace NarrativeGen
 
             View? BuildView(Participant p, List<string> sources)
             {
-                var members = new List<Participant> { p };
-                foreach (var sid in sources) members.Add(byId[sid]);
-                var holders = members.Where(m => m.Belief != null).ToList();
-                var judges = members.Where(m => m.Profile != null).ToList();
+                var parsedSources = sources.Select(ParseSourceToken).ToList();
+                var sourceEntities = parsedSources
+                    .Select(ps => (Parsed: ps, Participant: byId.TryGetValue(ps.Id, out var found) ? found : null))
+                    .Where(x => x.Participant != null)
+                    .ToList();
+                var holders = new List<Participant>();
+                if (p.Belief != null) holders.Add(p);
+                foreach (var se in sourceEntities)
+                {
+                    if (se.Participant!.Belief != null) holders.Add(se.Participant!);
+                }
+                var judges = new List<Participant>();
+                if (p.Profile != null) judges.Add(p);
+                foreach (var se in sourceEntities)
+                {
+                    if (se.Participant!.Profile != null) judges.Add(se.Participant!);
+                }
                 if (holders.Count == 0 || judges.Count == 0) return null;
 
                 string domain;
@@ -980,12 +1245,72 @@ namespace NarrativeGen
                     expectations = new Dictionary<string, double>();
                     foreach (var k in keys)
                     {
-                        var known = holders.Where(m => m.Belief!.Expectations.ContainsKey(k)).ToList();
-                        expectations[k] = RoundJs(Blend(known.Select(m => (m.Accuracy, m.Belief!.Expectations[k]))), 6);
+                        var items = new List<(double Weight, double Value)>();
+                        if (p.Belief != null && p.Belief.Expectations.TryGetValue(k, out var ownExpVal))
+                            items.Add((p.Accuracy, ownExpVal));
+                        var actual = ResolveNumericProp(premise.Entities, focus, k);
+                        foreach (var se in sourceEntities)
+                        {
+                            var src = se.Participant!;
+                            var ps = se.Parsed;
+                            if (src.Belief == null || !src.Belief.Expectations.TryGetValue(k, out var srcVal)) continue;
+                            var srcTol = src.Profile?.Tolerance ?? 0.1;
+                            if (ps.Kind == "relayed")
+                            {
+                                items.Add((src.Accuracy * Math.Pow(decay, ps.Hop - 1), srcVal));
+                            }
+                            else if (ps.Kind == "lie")
+                            {
+                                var rule = ResolveLieRule(comm, src.Id, k);
+                                var claimed = srcVal;
+                                if (rule?.Mode == "conceal")
+                                {
+                                    claimed = actual ?? srcVal;
+                                }
+                                else if (rule?.Mode == "exaggerate")
+                                {
+                                    if (actual.HasValue)
+                                    {
+                                        var diff = srcVal - actual.Value;
+                                        claimed = Math.Abs(diff) > 1e-9
+                                            ? RoundJs(actual.Value + diff * 2, 6)
+                                            : RoundJs(actual.Value * (1 + Math.Max(srcTol, 0.25) * 2), 6);
+                                    }
+                                }
+                                else if (rule?.Mode == "custom")
+                                {
+                                    claimed = rule.ClaimedValue ?? actual ?? srcVal;
+                                }
+                                items.Add((src.Accuracy, claimed));
+                            }
+                            else if (ps.Kind == "mishear")
+                            {
+                                var shift = (1 - p.Accuracy) * shiftFactor;
+                                var dir = actual.HasValue ? (srcVal >= actual.Value ? 1 : -1) : 1;
+                                var distorted = srcVal != 0 ? RoundJs(srcVal * (1 + dir * shift), 6) : RoundJs(dir * shift, 6);
+                                items.Add((src.Accuracy, distorted));
+                            }
+                            else
+                            {
+                                items.Add((src.Accuracy, srcVal));
+                            }
+                        }
+                        expectations[k] = RoundJs(Blend(items), 6);
                     }
-                    tolerance = RoundJs(Blend(judges.Select(m => (m.Accuracy, m.Profile!.Tolerance ?? 0))), 6);
-                    var keyStr = string.Join("+", sources);
-                    domain = $"{(p.Belief ?? holders[0].Belief!).Domain}{domainSeg}+{keyStr}";
+                    var tolItems = new List<(double Weight, double Value)>();
+                    if (p.Profile != null) tolItems.Add((p.Accuracy, p.Profile.Tolerance ?? 0));
+                    foreach (var se in sourceEntities)
+                    {
+                        var src = se.Participant!;
+                        if (src.Profile == null) continue;
+                        var w = se.Parsed.Kind == "relayed"
+                            ? src.Accuracy * Math.Pow(decay, se.Parsed.Hop - 1)
+                            : src.Accuracy;
+                        tolItems.Add((w, src.Profile.Tolerance ?? 0));
+                    }
+                    tolerance = RoundJs(Blend(tolItems), 6);
+                    var sanitizedKey = string.Join("+", sources.Select(SanitizeTokenForId));
+                    domain = $"{(p.Belief ?? holders[0].Belief!).Domain}{domainSeg}+{sanitizedKey}";
                     character = new NarrativeCharacter
                     {
                         Id = p.Id,
@@ -1021,13 +1346,19 @@ namespace NarrativeGen
                 };
                 if (sources.Count > 0)
                 {
-                    fact.HeardFrom = new List<string>(sources);
+                    fact.HeardFrom = parsedSources.Select(ps => ps.Id).Distinct(StringComparer.Ordinal).ToList();
+                    var relayedFrom = parsedSources.Where(ps => ps.Kind == "relayed").Select(ps => ps.Id).Distinct(StringComparer.Ordinal).ToList();
+                    var liedBy = parsedSources.Where(ps => ps.Kind == "lie").Select(ps => ps.Id).Distinct(StringComparer.Ordinal).ToList();
+                    var misheardFrom = parsedSources.Where(ps => ps.Kind == "mishear").Select(ps => ps.Id).Distinct(StringComparer.Ordinal).ToList();
+                    if (relayedFrom.Count > 0) fact.RelayedFrom = relayedFrom;
+                    if (liedBy.Count > 0) fact.LiedBy = liedBy;
+                    if (misheardFrom.Count > 0) fact.MisheardFrom = misheardFrom;
                     if (p.Belief != null && p.Belief.Expectations.TryGetValue(primary.PropertyKey, out var ownExp))
                         fact.OwnExpected = ownExp;
                     if (p.Profile?.Tolerance != null)
                         fact.OwnTolerance = p.Profile.Tolerance;
                 }
-                var joined = sources.Count > 0 ? $"_heard_{string.Join("_", sources)}" : string.Empty;
+                var joined = sources.Count > 0 ? $"_heard_{string.Join("_", sources.Select(SanitizeTokenForId))}" : string.Empty;
                 return new View
                 {
                     Key = string.Join("+", sources),
@@ -1068,10 +1399,11 @@ namespace NarrativeGen
             {
                 var parts = people.Select(p =>
                 {
-                    var l = s.Looked.TryGetValue(p.Id, out var lv) ? lv : "-";
+                    var hasLooked = s.Looked.TryGetValue(p.Id, out var lv);
+                    var l = hasLooked ? lv : "-";
                     var src = s.Sources.TryGetValue(p.Id, out var sv) ? string.Join("+", sv) : string.Empty;
-                    var g = s.LetGo.TryGetValue(p.Id, out var gv) ? gv : "-";
-                    return $"{l}/{src}/{g}";
+                    var lg = hasLooked ? (s.LetGo.TryGetValue(p.Id, out var gv) && gv == lv ? "1" : "0") : "-";
+                    return $"{l}/{src}/{lg}";
                 });
                 return $"{string.Join(",", parts)}|{s.VerifiedBy ?? string.Empty}|{(s.Felt ? 1 : 0)}";
             }
@@ -1083,6 +1415,11 @@ namespace NarrativeGen
                 if (s.VerifiedBy != null) return new List<StoryAction>();
                 key ??= StateKey(s);
                 if (actionsCache.TryGetValue(key, out var cached)) return cached;
+
+                var hearsayEnabled = comm?.Hearsay?.Enabled ?? false;
+                var maxHops = Math.Max(2, comm?.Hearsay?.MaxHops ?? 2);
+                var mishearEnabled = comm?.Mishearing?.Enabled ?? false;
+                var mishearRate = Math.Max(0.0, comm?.Mishearing?.Rate ?? 0.5);
 
                 var standing = people.Select(p =>
                 {
@@ -1115,7 +1452,9 @@ namespace NarrativeGen
                         foreach (var o in me.Heard)
                         {
                             if (me.Before != null && me.Before.Sources.Contains(o)) continue;
-                            if (of[o].Sev > (strongest != null ? of[strongest].Sev : 0.0)) strongest = o;
+                            var oid = ParseSourceToken(o).Id;
+                            var oSev = of.TryGetValue(oid, out var found) ? found.Sev : 0.0;
+                            if (oSev > (strongest != null ? of[strongest].Sev : 0.0)) strongest = oid;
                         }
                         var weight = me.Acc;
                         if (strongest != null) weight += of[strongest].Sev;
@@ -1139,7 +1478,7 @@ namespace NarrativeGen
                     {
                         foreach (var o in standing)
                         {
-                            if (o.Id == c || !o.Tension || me.Heard.Contains(o.Id)) continue;
+                            if (o.Id == c || !o.Tension || HasHeardDirect(me.Heard, o.Id)) continue;
                             var askWeight = archetype switch
                             {
                                 "hazard" => o.Sev * (1 - me.Acc * 0.5),
@@ -1147,20 +1486,52 @@ namespace NarrativeGen
                                 "inquiry" => o.Sev * (1.2 - 0.8 * me.Acc),
                                 _ => o.Sev * (1 - me.Acc),
                             };
-                            actions.Add(new StoryAction
+                            var relayed = hearsayEnabled && RelayedTokensFor(o.Heard, c, me.Heard, maxHops).Count > 0;
+                            var mp = mishearEnabled && me.Acc < 1 ? Math.Min(0.95, Math.Max(0.0, mishearRate * (1 - me.Acc))) : 0.0;
+                            if (mp > 0)
                             {
-                                Key = $"ask:{c}>{o.Id}",
-                                Kind = "ask",
-                                Archetype = archForAction,
-                                Actor = c,
-                                Target = o.Id,
-                                Weight = askWeight,
-                            });
+                                if (1 - mp > 0)
+                                {
+                                    actions.Add(new StoryAction
+                                    {
+                                        Key = $"ask:{c}>{o.Id}",
+                                        Kind = "ask",
+                                        Archetype = archForAction,
+                                        Actor = c,
+                                        Target = o.Id,
+                                        Relayed = relayed ? true : null,
+                                        Weight = askWeight * (1 - mp),
+                                    });
+                                }
+                                actions.Add(new StoryAction
+                                {
+                                    Key = $"ask_mishear:{c}>{o.Id}",
+                                    Kind = "ask",
+                                    Archetype = archForAction,
+                                    Actor = c,
+                                    Target = o.Id,
+                                    Misheard = true,
+                                    Weight = askWeight * mp,
+                                });
+                            }
+                            else
+                            {
+                                actions.Add(new StoryAction
+                                {
+                                    Key = $"ask:{c}>{o.Id}",
+                                    Kind = "ask",
+                                    Archetype = archForAction,
+                                    Actor = c,
+                                    Target = o.Id,
+                                    Relayed = relayed ? true : null,
+                                    Weight = askWeight,
+                                });
+                            }
                         }
                         continue;
                     }
 
-                    var listeners = standing.Where(o => o.Id != c && !o.Heard.Contains(c)).ToList();
+                    var listeners = standing.Where(o => o.Id != c && !HasHeardDirect(o.Heard, c)).ToList();
                     var tellMul = archetype switch
                     {
                         "hazard" => 1.25,
@@ -1168,19 +1539,75 @@ namespace NarrativeGen
                         "inquiry" => 1.4,
                         _ => 1.0,
                     };
+                    var lieRule = ResolveLieRule(comm, c, me.Before?.Fact.Property);
+                    var lieTendency = lieRule != null
+                        ? Math.Min(1.0, Math.Max(0.0, lieRule.Tendency ?? comm?.Lies?.DefaultTendency ?? 0.5))
+                        : 0.0;
                     foreach (var o in listeners)
                     {
                         var resStr = o.Before == null ? "heard" : (o.Before.Fact.Noticed ? "shared" : "disagreement");
-                        actions.Add(new StoryAction
+                        var baseWeight = (me.Sev * tellMul) / listeners.Count;
+                        var honestWeight = baseWeight * (1 - lieTendency);
+                        var relayed = hearsayEnabled && RelayedTokensFor(me.Heard, o.Id, o.Heard, maxHops).Count > 0;
+                        if (honestWeight > 0)
                         {
-                            Key = $"tell:{c}>{o.Id}",
-                            Kind = "tell",
-                            Archetype = archForAction,
-                            Actor = c,
-                            Target = o.Id,
-                            Result = resStr,
-                            Weight = (me.Sev * tellMul) / listeners.Count,
-                        });
+                            var mp = mishearEnabled && o.Acc < 1 ? Math.Min(0.95, Math.Max(0.0, mishearRate * (1 - o.Acc))) : 0.0;
+                            if (mp > 0)
+                            {
+                                if (1 - mp > 0)
+                                {
+                                    actions.Add(new StoryAction
+                                    {
+                                        Key = $"tell:{c}>{o.Id}",
+                                        Kind = "tell",
+                                        Archetype = archForAction,
+                                        Actor = c,
+                                        Target = o.Id,
+                                        Result = resStr,
+                                        Relayed = relayed ? true : null,
+                                        Weight = honestWeight * (1 - mp),
+                                    });
+                                }
+                                actions.Add(new StoryAction
+                                {
+                                    Key = $"tell_mishear:{c}>{o.Id}",
+                                    Kind = "tell",
+                                    Archetype = archForAction,
+                                    Actor = c,
+                                    Target = o.Id,
+                                    Result = resStr,
+                                    Misheard = true,
+                                    Weight = honestWeight * mp,
+                                });
+                            }
+                            else
+                            {
+                                actions.Add(new StoryAction
+                                {
+                                    Key = $"tell:{c}>{o.Id}",
+                                    Kind = "tell",
+                                    Archetype = archForAction,
+                                    Actor = c,
+                                    Target = o.Id,
+                                    Result = resStr,
+                                    Relayed = relayed ? true : null,
+                                    Weight = honestWeight,
+                                });
+                            }
+                        }
+                        if (lieRule != null && lieTendency > 0)
+                        {
+                            actions.Add(new StoryAction
+                            {
+                                Key = $"lie:{c}>{o.Id}",
+                                Kind = "lie",
+                                Archetype = archForAction,
+                                Actor = c,
+                                Target = o.Id,
+                                LieMode = lieRule.Mode,
+                                Weight = baseWeight * lieTendency,
+                            });
+                        }
                     }
                     var verifyWeight = archetype switch
                     {
@@ -1229,18 +1656,7 @@ namespace NarrativeGen
                 return usable;
             }
 
-            static Dictionary<string, List<string>> WithSource(Dictionary<string, List<string>> src, string listener, string source)
-            {
-                var next = new Dictionary<string, List<string>>(src);
-                var had = next.TryGetValue(listener, out var list) ? new List<string>(list) : new List<string>();
-                if (!had.Contains(source))
-                {
-                    had.Add(source);
-                    had.Sort(StringComparer.Ordinal);
-                    next[listener] = had;
-                }
-                return next;
-            }
+            var maxHopsApply = Math.Max(2, comm?.Hearsay?.MaxHops ?? 2);
 
             SimState ApplyAction(SimState s, StoryAction a)
             {
@@ -1259,16 +1675,47 @@ namespace NarrativeGen
                         Felt = s.Felt || (a.Perception?.Noticed ?? false),
                     };
                 }
+                if (a.Kind == "lie")
+                {
+                    var sources = WithSourceToken(s.Sources, a.Target!, $"{a.Actor}~lie");
+                    return new SimState { Looked = s.Looked, Sources = sources, LetGo = s.LetGo, VerifiedBy = s.VerifiedBy, Felt = s.Felt };
+                }
                 if (a.Kind == "tell")
                 {
-                    var sources = WithSource(s.Sources, a.Target!, a.Actor);
-                    if (a.Result != "heard") sources = WithSource(sources, a.Actor, a.Target!);
-                    return new SimState { Looked = s.Looked, Sources = sources, LetGo = s.LetGo, VerifiedBy = s.VerifiedBy, Felt = s.Felt };
+                    var targetToken = a.Misheard == true ? $"{a.Actor}~mishear" : a.Actor;
+                    var toTarget = new List<string> { targetToken };
+                    if (a.Relayed == true && a.Misheard != true)
+                    {
+                        var spk = s.Sources.TryGetValue(a.Actor, out var spv) ? spv : new List<string>();
+                        var lst = s.Sources.TryGetValue(a.Target!, out var lsv) ? lsv : new List<string>();
+                        toTarget.AddRange(RelayedTokensFor(spk, a.Target!, lst, maxHopsApply));
+                    }
+                    var nextSources = WithSourceTokens(s.Sources, a.Target!, toTarget);
+                    if (a.Result != "heard")
+                    {
+                        var toActor = new List<string> { a.Target! };
+                        if (comm?.Hearsay?.Enabled == true)
+                        {
+                            var tgt = s.Sources.TryGetValue(a.Target!, out var tv) ? tv : new List<string>();
+                            var act = nextSources.TryGetValue(a.Actor, out var av) ? av : new List<string>();
+                            toActor.AddRange(RelayedTokensFor(tgt, a.Actor, act, maxHopsApply));
+                        }
+                        nextSources = WithSourceTokens(nextSources, a.Actor, toActor);
+                    }
+                    return new SimState { Looked = s.Looked, Sources = nextSources, LetGo = s.LetGo, VerifiedBy = s.VerifiedBy, Felt = s.Felt };
                 }
                 if (a.Kind == "ask")
                 {
-                    var sources = WithSource(s.Sources, a.Actor, a.Target!);
-                    return new SimState { Looked = s.Looked, Sources = sources, LetGo = s.LetGo, VerifiedBy = s.VerifiedBy, Felt = s.Felt };
+                    var tgtToken = a.Misheard == true ? $"{a.Target!}~mishear" : a.Target!;
+                    var toAsker = new List<string> { tgtToken };
+                    if (a.Relayed == true && a.Misheard != true)
+                    {
+                        var tgt = s.Sources.TryGetValue(a.Target!, out var tv) ? tv : new List<string>();
+                        var askSrc = s.Sources.TryGetValue(a.Actor, out var av) ? av : new List<string>();
+                        toAsker.AddRange(RelayedTokensFor(tgt, a.Actor, askSrc, maxHopsApply));
+                    }
+                    var nextSources = WithSourceTokens(s.Sources, a.Actor, toAsker);
+                    return new SimState { Looked = s.Looked, Sources = nextSources, LetGo = s.LetGo, VerifiedBy = s.VerifiedBy, Felt = s.Felt };
                 }
                 if (a.Kind == "letGo")
                 {
@@ -1280,19 +1727,38 @@ namespace NarrativeGen
 
             static string EndingOf(SimState s) => s.VerifiedBy != null ? "verified" : (s.Felt ? "faded" : "nothing");
             static int BeatMask(IEnumerable<string> beats) => beats.Aggregate(0, (mask, b) => mask | (1 << Array.IndexOf(Beats, b)));
-            static string BeatOf(StoryAction a) => a.Kind == "verify" ? "verified" : a.Kind == "letGo" ? "letGo" : a.Kind == "ask" ? "asked" : a.Result!;
+            static List<string> BeatsOfAction(StoryAction a)
+            {
+                if (a.Kind == "lie") return new List<string> { "lied" };
+                var baseBeat = a.Kind == "verify" ? "verified" : a.Kind == "letGo" ? "letGo" : a.Kind == "ask" ? "asked" : a.Result!;
+                var outList = new List<string> { baseBeat };
+                if (a.Relayed == true) outList.Add("relayed");
+                if (a.Misheard == true) outList.Add("misheard");
+                return outList;
+            }
 
             var emptyState = new SimState();
-            var truncated = false;
+            var maxDepth = Math.Max(40, people.Count * (people.Count + 4));
 
-            (int Need, Dictionary<string, WalkResult> Memo, Func<SimState, int, string?, WalkResult> Walk, WalkResult Root) Explore(StoryIntent intentObj)
+            (int Need, Dictionary<string, WalkResult> Memo, Func<SimState, int, string?, WalkResult> Walk, WalkResult Root, bool HitLimit) ExploreExact(StoryIntent intentObj)
             {
+                var hitLimit = false;
                 var need = BeatMask(intentObj.Include ?? Enumerable.Empty<string>());
                 var memo = new Dictionary<string, WalkResult>(StringComparer.Ordinal);
                 WalkResult Walk(SimState s, int seen, string? here = null)
                 {
-                    here ??= StateKey(s);
                     var mask = seen & need;
+                    if (s.VerifiedBy != null)
+                    {
+                        var verifiedRes = new WalkResult { ShareVerified = 1 };
+                        if ((mask & need) == need && (string.IsNullOrEmpty(intentObj.Ending) || intentObj.Ending == "verified"))
+                        {
+                            verifiedRes.Satisfied = 1;
+                            verifiedRes.BestProbability = 1;
+                        }
+                        return verifiedRes;
+                    }
+                    here ??= StateKey(s);
                     var key = $"{here}#{mask}";
                     if (memo.TryGetValue(key, out var known)) return known;
                     var result = new WalkResult();
@@ -1300,7 +1766,7 @@ namespace NarrativeGen
                     var actions = PossibleActions(s, here);
                     if (actions.Count == 0 || memo.Count > maxStates)
                     {
-                        if (actions.Count > 0) truncated = true;
+                        if (actions.Count > 0) hitLimit = true;
                         var ending = EndingOf(s);
                         if (ending == "verified") result.ShareVerified = 1;
                         else if (ending == "faded") result.ShareFaded = 1;
@@ -1317,7 +1783,7 @@ namespace NarrativeGen
                         next = actions.Select(a =>
                         {
                             var st = ApplyAction(s, a);
-                            return (st, StateKey(st), BeatMask(new[] { BeatOf(a) }));
+                            return (st, StateKey(st), BeatMask(BeatsOfAction(a)));
                         }).ToList();
                         nextCache[here] = next;
                     }
@@ -1338,36 +1804,179 @@ namespace NarrativeGen
                     }
                     return result;
                 }
-                return (need, memo, Walk, Walk(emptyState, 0, null));
+                var rootWalk = Walk(emptyState, 0, null);
+                return (need, memo, Walk, rootWalk, hitLimit);
             }
 
-            var hasIntent = premise.Intent != null && ((premise.Intent.Include?.Count ?? 0) > 0 || !string.IsNullOrEmpty(premise.Intent.Ending));
-            var activeIntent = hasIntent ? premise.Intent! : new StoryIntent();
-            var space = Explore(activeIntent);
-            var intentShare = space.Root.Satisfied;
-            if (hasIntent && space.Root.BestProbability == 0)
+            (int Need, Dictionary<string, double> Shares, double IntentShare, List<StoryAction>? BestSatisfying, List<StoryAction> BestAny, int StatesExplored) ExploreBounded(StoryIntent intentObj)
             {
-                warnings.Add("意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します");
-                activeIntent = new StoryIntent();
-                space = Explore(activeIntent);
-            }
-
-            List<StoryAction> BestPath()
-            {
-                var path = new List<StoryAction>();
-                var s = emptyState;
-                var mask = 0;
-                for (;;)
+                var need = BeatMask(intentObj.Include ?? Enumerable.Empty<string>());
+                var rollouts = Math.Max(100, options.Rollouts);
+                var beamWidth = Math.Max(16, options.BeamWidth);
+                var random = Seeded(options.Seed ?? 0x517cc1b7);
+                var boundedShares = new Dictionary<string, double>(StringComparer.Ordinal)
                 {
-                    var a = space.Walk(s, mask, null).BestAction;
-                    if (a == null) return path;
-                    path.Add(a);
-                    s = ApplyAction(s, a);
-                    mask |= BeatMask(new[] { BeatOf(a) });
+                    ["verified"] = 0.0,
+                    ["faded"] = 0.0,
+                    ["nothing"] = 0.0,
+                };
+                var satisfiedCount = 0;
+                (double LogProb, List<StoryAction> Path)? bestRollout = null;
+                (double LogProb, List<StoryAction> Path)? bestAnyRollout = null;
+
+                for (int k = 0; k < rollouts; k++)
+                {
+                    var s = emptyState;
+                    var key = StateKey(emptyState);
+                    var mask = 0;
+                    var logProb = 0.0;
+                    var path = new List<StoryAction>();
+                    for (int depth = 0; depth < maxDepth; depth++)
+                    {
+                        if (s.VerifiedBy != null) break;
+                        var actions = PossibleActions(s, key);
+                        if (actions.Count == 0) break;
+                        var r = random();
+                        var chosenIdx = actions.Count - 1;
+                        for (int i = 0; i < actions.Count; i++)
+                        {
+                            r -= actions[i].Probability;
+                            if (r <= 0)
+                            {
+                                chosenIdx = i;
+                                break;
+                            }
+                        }
+                        var chosen = actions[chosenIdx];
+                        SimState nextState;
+                        string nextKey;
+                        int nextBeat;
+                        if (nextCache.TryGetValue(key, out var cachedNext))
+                        {
+                            nextState = cachedNext[chosenIdx].State;
+                            nextKey = cachedNext[chosenIdx].Key;
+                            nextBeat = cachedNext[chosenIdx].Beat;
+                        }
+                        else
+                        {
+                            nextState = ApplyAction(s, chosen);
+                            nextKey = StateKey(nextState);
+                            nextBeat = BeatMask(BeatsOfAction(chosen));
+                        }
+                        logProb += Math.Log(Math.Max(1e-12, chosen.Probability));
+                        path.Add(chosen);
+                        s = nextState;
+                        key = nextKey;
+                        mask = (mask | nextBeat) & need;
+                    }
+                    var end = EndingOf(s);
+                    boundedShares[end] += 1.0 / rollouts;
+                    if (!bestAnyRollout.HasValue || logProb > bestAnyRollout.Value.LogProb)
+                        bestAnyRollout = (logProb, path);
+                    if ((mask & need) == need && (string.IsNullOrEmpty(intentObj.Ending) || intentObj.Ending == end))
+                    {
+                        satisfiedCount += 1;
+                        if (!bestRollout.HasValue || logProb > bestRollout.Value.LogProb)
+                            bestRollout = (logProb, path);
+                    }
                 }
+
+                var frontier = new List<BeamNode>
+                {
+                    new() { State = emptyState, Key = StateKey(emptyState), Mask = 0, LogProb = 0, Path = new List<StoryAction>() }
+                };
+                (double LogProb, List<StoryAction> Path)? bestSatisfying = null;
+                (double LogProb, List<StoryAction> Path)? bestAny = null;
+
+                for (int depth = 0; depth < maxDepth && frontier.Count > 0; depth++)
+                {
+                    var nextBuckets = new Dictionary<int, Dictionary<string, BeamNode>>();
+                    foreach (var node in frontier)
+                    {
+                        var actions = node.State.VerifiedBy != null ? new List<StoryAction>() : PossibleActions(node.State, node.Key);
+                        if (actions.Count == 0)
+                        {
+                            var end = EndingOf(node.State);
+                            if (!bestAny.HasValue || node.LogProb > bestAny.Value.LogProb)
+                                bestAny = (node.LogProb, node.Path);
+                            if ((node.Mask & need) == need && (string.IsNullOrEmpty(intentObj.Ending) || intentObj.Ending == end))
+                            {
+                                if (!bestSatisfying.HasValue || node.LogProb > bestSatisfying.Value.LogProb)
+                                    bestSatisfying = (node.LogProb, node.Path);
+                            }
+                            continue;
+                        }
+                        nextCache.TryGetValue(node.Key, out var cachedNext);
+                        var branchLimit = Math.Min(actions.Count, 24);
+                        for (int i = 0; i < branchLimit; i++)
+                        {
+                            var a = actions[i];
+                            (SimState State, string Key, int Beat) step;
+                            if (cachedNext != null)
+                            {
+                                step = cachedNext[i];
+                            }
+                            else
+                            {
+                                var st = ApplyAction(node.State, a);
+                                step = (st, StateKey(st), BeatMask(BeatsOfAction(a)));
+                            }
+                            var nextMask = (node.Mask | step.Beat) & need;
+                            var nextLogProb = node.LogProb + Math.Log(Math.Max(1e-12, a.Probability));
+                            if (!nextBuckets.TryGetValue(nextMask, out var bucket))
+                            {
+                                bucket = new Dictionary<string, BeamNode>(StringComparer.Ordinal);
+                                nextBuckets[nextMask] = bucket;
+                            }
+                            if (!bucket.TryGetValue(step.Key, out var prev) || nextLogProb > prev.LogProb)
+                            {
+                                var nextPath = new List<StoryAction>(node.Path.Count + 1);
+                                nextPath.AddRange(node.Path);
+                                nextPath.Add(a);
+                                bucket[step.Key] = new BeamNode
+                                {
+                                    State = step.State,
+                                    Key = step.Key,
+                                    Mask = nextMask,
+                                    LogProb = nextLogProb,
+                                    Path = nextPath,
+                                };
+                            }
+                        }
+                    }
+                    if (nextBuckets.Count == 0) break;
+                    var perBucket = Math.Max(8, (int)Math.Floor((double)beamWidth / nextBuckets.Count));
+                    var combined = new List<BeamNode>();
+                    var masks = nextBuckets.Keys.OrderBy(m => m).ToList();
+                    foreach (var m in masks)
+                    {
+                        var sorted = nextBuckets[m].Values.ToList();
+                        sorted.Sort((a, b) =>
+                        {
+                            var cmp = b.LogProb.CompareTo(a.LogProb);
+                            return cmp != 0 ? cmp : string.CompareOrdinal(a.Key, b.Key);
+                        });
+                        combined.AddRange(sorted.Take(perBucket));
+                    }
+                    combined.Sort((a, b) =>
+                    {
+                        var cmp = b.LogProb.CompareTo(a.LogProb);
+                        return cmp != 0 ? cmp : string.CompareOrdinal(a.Key, b.Key);
+                    });
+                    frontier = combined.Take(beamWidth).ToList();
+                }
+
+                return (
+                    need,
+                    boundedShares,
+                    (double)satisfiedCount / rollouts,
+                    bestSatisfying?.Path ?? bestRollout?.Path,
+                    bestAny?.Path ?? bestAnyRollout?.Path ?? new List<StoryAction>(),
+                    actionsCache.Count
+                );
             }
 
-            List<StoryAction>? SampledPath(int seedVal)
+            List<StoryAction>? SampledPath(int seedVal, int needMask, StoryIntent targetIntent)
             {
                 var rand = Seeded(seedVal);
                 for (int attempt = 0; attempt < 500; attempt++)
@@ -1375,7 +1984,7 @@ namespace NarrativeGen
                     var path = new List<StoryAction>();
                     var s = emptyState;
                     var mask = 0;
-                    for (;;)
+                    for (int depth = 0; depth < maxDepth; depth++)
                     {
                         var actions = PossibleActions(s);
                         if (actions.Count == 0) break;
@@ -1388,18 +1997,84 @@ namespace NarrativeGen
                         }
                         path.Add(chosen);
                         s = ApplyAction(s, chosen);
-                        mask |= BeatMask(new[] { BeatOf(chosen) });
+                        mask |= BeatMask(BeatsOfAction(chosen));
                     }
-                    if ((mask & space.Need) == space.Need && (string.IsNullOrEmpty(activeIntent.Ending) || activeIntent.Ending == EndingOf(s)))
+                    if ((mask & needMask) == needMask && (string.IsNullOrEmpty(targetIntent.Ending) || targetIntent.Ending == EndingOf(s)))
                         return path;
                 }
                 return null;
             }
 
-            var mainActions = BestPath();
+            var hasIntent = premise.Intent != null && ((premise.Intent.Include?.Count ?? 0) > 0 || !string.IsNullOrEmpty(premise.Intent.Ending));
+            var requestedMode = string.IsNullOrEmpty(options.SearchMode) ? "auto" : options.SearchMode;
+            var useBounded = requestedMode == "bounded" || (requestedMode == "auto" && people.Count >= 4);
+            var activeIntent = hasIntent ? premise.Intent! : new StoryIntent();
+            var sharesMap = new Dictionary<string, double>(StringComparer.Ordinal) { ["verified"] = 0, ["faded"] = 0, ["nothing"] = 0 };
+            var intentShare = 0.0;
+            var truncated = false;
+            var statesExplored = 0;
+            var mainActions = new List<StoryAction>();
+            var activeNeed = BeatMask(activeIntent.Include ?? Enumerable.Empty<string>());
+
+            if (!useBounded)
+            {
+                var space = ExploreExact(activeIntent);
+                if (space.HitLimit && requestedMode == "auto")
+                {
+                    useBounded = true;
+                }
+                else
+                {
+                    truncated = space.HitLimit;
+                    intentShare = space.Root.Satisfied;
+                    if (hasIntent && space.Root.BestProbability == 0)
+                    {
+                        warnings.Add("意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します");
+                        activeIntent = new StoryIntent();
+                        space = ExploreExact(activeIntent);
+                    }
+                    sharesMap["verified"] = space.Root.ShareVerified;
+                    sharesMap["faded"] = space.Root.ShareFaded;
+                    sharesMap["nothing"] = space.Root.ShareNothing;
+                    statesExplored = space.Memo.Count;
+                    activeNeed = space.Need;
+                    var path = new List<StoryAction>();
+                    var s = emptyState;
+                    var mask = 0;
+                    for (;;)
+                    {
+                        var a = space.Walk(s, mask, null).BestAction;
+                        if (a == null) break;
+                        path.Add(a);
+                        s = ApplyAction(s, a);
+                        mask |= BeatMask(BeatsOfAction(a));
+                    }
+                    mainActions = path;
+                }
+            }
+            if (useBounded)
+            {
+                var bounded = ExploreBounded(activeIntent);
+                truncated = true;
+                sharesMap = bounded.Shares;
+                intentShare = bounded.IntentShare;
+                statesExplored = bounded.StatesExplored;
+                activeNeed = bounded.Need;
+                if (hasIntent && bounded.BestSatisfying == null)
+                {
+                    warnings.Add("意図を満たす展開がこの前提にはありません。意図なしで最も蓋然な展開を出します");
+                    activeIntent = new StoryIntent();
+                    activeNeed = 0;
+                    mainActions = bounded.BestAny;
+                }
+                else
+                {
+                    mainActions = bounded.BestSatisfying ?? bounded.BestAny;
+                }
+            }
             if (options.Seed.HasValue)
             {
-                var sampled = SampledPath(options.Seed.Value);
+                var sampled = SampledPath(options.Seed.Value, activeNeed, activeIntent);
                 if (sampled != null) mainActions = sampled;
                 else warnings.Add("この種では意図を満たす展開を引けなかったため、最も蓋然な展開を出します");
             }
@@ -1427,7 +2102,7 @@ namespace NarrativeGen
                     ["propertyKey"] = fact?.Property ?? string.Empty,
                     ["expected"] = fact != null ? Convert.ToString(fact.Expected, CultureInfo.InvariantCulture) ?? string.Empty : string.Empty,
                     ["noticeEvent"] = subject?.EventId ?? string.Empty,
-                    ["heardFrom"] = subject != null ? string.Join("と", subject.Sources.Select(CharName)) : string.Empty,
+                    ["heardFrom"] = subject != null ? string.Join("と", subject.Sources.Select(t => CharName(ParseSourceToken(t).Id)).Distinct(StringComparer.Ordinal)) : string.Empty,
                 };
             }
 
@@ -1435,9 +2110,18 @@ namespace NarrativeGen
             {
                 var id = a == null ? "start" : a.Kind switch
                 {
-                    "ask" => "ask",
+                    "lie" => "lie",
+                    "ask" => a.Misheard == true ? "askMisheard" : "ask",
                     "verify" => "verify",
                     "letGo" => "letGo",
+                    "tell" => a.Misheard == true
+                        ? "tellMisheard"
+                        : (a.Relayed == true ? "tellRelayed" : a.Result switch
+                        {
+                            "heard" => "tellHeard",
+                            "shared" => "tellShared",
+                            _ => "tellDisagreement",
+                        }),
                     _ => a.Result switch
                     {
                         "noticed" => "lookNoticed",
@@ -1524,7 +2208,7 @@ namespace NarrativeGen
                         new CreateEventEffect
                         {
                             Type = "createEvent",
-                            Id = $"{prefix}ask_{a.Actor}_{a.Target}",
+                            Id = $"{prefix}ask_{a.Actor}_{a.Target}{(a.Misheard == true ? "_mishear" : string.Empty)}",
                             Name = $"{CharName(a.Actor)}が{CharName(a.Target!)}に尋ねた",
                             Properties = new Dictionary<string, CreateEventPropertyInput>
                             {
@@ -1538,6 +2222,26 @@ namespace NarrativeGen
                 }
                 var held = Latest(from, a.Actor)!;
                 var fact = held.Fact;
+                if (a.Kind == "lie")
+                {
+                    return new List<Effect>
+                    {
+                        new CreateEventEffect
+                        {
+                            Type = "createEvent",
+                            Id = $"{prefix}lie_{a.Actor}_{a.Target}",
+                            Name = $"{CharName(a.Actor)}が{CharName(a.Target!)}に嘘をついた",
+                            Properties = new Dictionary<string, CreateEventPropertyInput>
+                            {
+                                ["speaker"] = new() { DefaultValue = a.Actor },
+                                ["listener"] = new() { DefaultValue = a.Target! },
+                                ["source_entity"] = new() { DefaultValue = focus },
+                                ["lie_mode"] = new() { DefaultValue = a.LieMode ?? "conceal" },
+                                ["severity"] = new() { DefaultValue = (double)fact.Severity },
+                            }
+                        }
+                    };
+                }
                 if (a.Kind == "tell")
                 {
                     return new List<Effect>
@@ -1545,7 +2249,7 @@ namespace NarrativeGen
                         new CreateEventEffect
                         {
                             Type = "createEvent",
-                            Id = $"{prefix}tell_{a.Actor}_{a.Target}",
+                            Id = $"{prefix}tell_{a.Actor}_{a.Target}{(a.Misheard == true ? "_mishear" : string.Empty)}",
                             Name = $"{CharName(a.Actor)}が{CharName(a.Target!)}に話した",
                             Properties = new Dictionary<string, CreateEventPropertyInput>
                             {
@@ -1584,7 +2288,7 @@ namespace NarrativeGen
                         verifyEffects.Add(new SetFlagEffect { Type = "setFlag", Key = $"inquiry_recorded_{stageFlagKey}", Value = true });
                     return verifyEffects;
                 }
-                var letGoJoined = held.Sources.Count > 0 ? $"_heard_{string.Join("_", held.Sources)}" : string.Empty;
+                var letGoJoined = held.Sources.Count > 0 ? $"_heard_{string.Join("_", held.Sources.Select(SanitizeTokenForId))}" : string.Empty;
                 var letGoEffects = new List<Effect>
                 {
                     new CreateEventEffect
@@ -1621,15 +2325,20 @@ namespace NarrativeGen
 
             string ChoiceText(StoryAction a, SimState from)
             {
-                var pKey = a.Kind switch
-                {
-                    "look" => "choiceLook",
-                    "relook" => "choiceRelook",
-                    "tell" => "choiceTell",
-                    "ask" => "choiceAsk",
-                    "verify" => "choiceVerify",
-                    _ => "choiceLetGo",
-                };
+                var pKey = a.Kind == "tell" && a.Misheard == true
+                    ? "choiceTellMishear"
+                    : a.Kind == "ask" && a.Misheard == true
+                        ? "choiceAskMishear"
+                        : a.Kind switch
+                        {
+                            "look" => "choiceLook",
+                            "relook" => "choiceRelook",
+                            "tell" => "choiceTell",
+                            "lie" => "choiceLie",
+                            "ask" => "choiceAsk",
+                            "verify" => "choiceVerify",
+                            _ => "choiceLetGo",
+                        };
                 var pct = (int)Math.Floor(a.Probability * 100.0 + 0.5);
                 return $"{Fill(patterns[pKey], TextValues(a, from))} 〔蓋然 {pct}%〕";
             }
@@ -1750,13 +2459,14 @@ namespace NarrativeGen
             }
 
             var sharesList = new List<EndingShare>();
-            void AddShare(string ending, double share)
+            void AddShare(string ending)
             {
+                var share = sharesMap.TryGetValue(ending, out var val) ? val : 0.0;
                 if (share > 0) sharesList.Add(new EndingShare { Ending = ending, Probability = RoundJs(share, 4) });
             }
-            AddShare("verified", space.Root.ShareVerified);
-            AddShare("faded", space.Root.ShareFaded);
-            AddShare("nothing", space.Root.ShareNothing);
+            AddShare("verified");
+            AddShare("faded");
+            AddShare("nothing");
 
             var mainProb = mainLine.Aggregate(1.0, (p, step) => p * step.Action.Probability);
             var derivation = new StoryDerivation
@@ -1771,7 +2481,8 @@ namespace NarrativeGen
                 Intent = hasIntent ? premise.Intent : null,
                 IntentShare = RoundJs(intentShare, 4),
                 Endings = sharesList,
-                StatesExplored = space.Memo.Count,
+                SearchMode = useBounded ? "bounded" : "exact",
+                StatesExplored = statesExplored,
                 Truncated = truncated,
                 NodeCount = nodes.Count,
                 Warnings = warnings,
@@ -1829,7 +2540,7 @@ namespace NarrativeGen
             return list.Sum(i => i.Value) / list.Count;
         }
 
-        private static double RoundJs(double value, int digits)
+        private static double RoundJs(double value, int digits = 4)
         {
             var factor = Math.Pow(10, digits);
             return Math.Floor(value * factor + 0.5) / factor;

@@ -68,4 +68,4 @@
 | 2026-04-03 | SP-PIPE-001 完了と canonical docs 実記述化 | 仕様本文反映 / テンプレ維持 | 5件を本文に反映し、AUTHORING_GUIDEとプロジェクト記憶文書をテンプレ状態から脱却させた |
 | 2026-04-08 | BL-TGEN-META: `model.metadata` のランタイム `{…}` 展開は当面エンジン本線に載せない | 載せる / 載せない / 要件後にIssue | `resolveNarrativeDisplayText*` 本線で未使用。パイプライン API への組み込みはニーズ確定後に GitHub Issue 化し SP-TGEN / `narrative-text-generation-pipeline.md` §7 を更新してから実装。起票用文案は `docs/plans/issue-stubs/BL-TGEN-META.md` |
 | 2026-04-27 | Docs Authority Reset: HANDOVER.md を通常再開入口に一本化 | 強削除 / 降格中心 / 最小同期 | 古い状態・タスク・補助線文書が正本風に残り、再開時の判断を汚していた。Git履歴をアーカイブとし、残す正本の役割を分離する |
-| 2026-12-02 | Wave 3B: 4人以上スケール対策と伝達力学（又聞き・嘘・聞き違い）の方針 | 3人以下厳密/4人以上近似自動切替 + 人物別rules＋defaultMode + TS/Studio先行 | 既存1〜3人前提のバイト同一性を維持しつつ4〜8人を1秒未満に抑える。C# SDK (`PremiseStoryGenerator.cs`) の式同期は次工程へ分離 |
+| 2026-12-02 | Wave 3B: 4人以上スケール対策と伝達力学（又聞き・嘘・聞き違い）の方針 | 3人以下厳密/4人以上近似自動切替 + 人物別rules＋defaultMode + TS/Studio先行→C# SDK同期 | 既存1〜3人前提のバイト同一性を維持しつつ4〜8人を1秒未満に抑える。2026-12-03 に C# SDK (`PremiseStoryGenerator.cs`) の式・近似探索同期も完了 |

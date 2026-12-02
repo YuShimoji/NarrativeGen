@@ -203,7 +203,7 @@ assistantが置いた次の決めを、2026-11-23にuserがチャットで「採
 ## 6. 既知の限界と 2026-11-30〜2026-12-02 の拡張
 
 - 2026-11-30 の拡張で、複数場面の連鎖（`stages` 配列と `continueOn: ["verified" | "faded" | "nothing"]`）、世界状態の平坦な環境定義（`environment` → `world_env` エンティティ＋初期フラグ/変数）、`paraphraseLexicon`（`{@slot}` / `{@slot@entityId}`）による状態一致＋反復回避選択、`[entity~]` 初回/再訪描写追跡、`conversationTemplates` の前提取り込み、骨格と表現の二層分離 A1（`StoryExpressionLayer` / `extractExpressionLayer` / `applyExpressionLayerToPremise` / `regenerateWithExpression`）、場面アーキタイプ選択 A2（`archetype: 'anomaly' | 'hazard' | 'exchange' | 'inquiry'`）を TS 版・Unity C# SDK（`PremiseStoryGenerator`）の両方に実装し、`sandstone-expedition` と `canyon-traverse-survey` で `ScreenFrame` の一致を確認した。
-- 2026-12-02 の Wave 3B 拡張（TS エンジン＋Studio。Unity C# SDK `PremiseStoryGenerator.cs` との式同期は後続スライスで対応予定）:
+- 2026-12-02〜2026-12-03 の Wave 3B 拡張（TS エンジン・Studio・Unity C# SDK `PremiseStoryGenerator.cs` のすべてに同期実装済み。4人近似探索および3人伝達力学の TS/C# クロスエンジン一致を検証済み）:
   - **4人以上スケール対策（3B-1）**: 登場人物が3人以下かつ状態数上限内では厳密DP探索（`searchMode: 'exact'`、従来とバイト単位で同一）を保ち、4人以上または厳密探索の上限到達時は決定論的な近似探索（`searchMode: 'bounded'`、既定 `beamWidth: 48` のビーム探索＋`rollouts: 500` の加重ロールアウト＋状態表現圧縮）へ自動切替する。
   - **又聞き・嘘・聞き違い（3B-2）**: `StoryPremise.communication`（`hearsay`・`lies`・`mishearing`、省略時無効）を追加した。`hearsay` は既知の伝言を最大ホップ数（`maxHops`、既定2）までホップ減衰（`decay`、既定0.5）付きで伝え、`relayed` ビートを記録する。`lies` は人物別 `rules[]` と人物非依存の状況依存 `defaultMode`（`'none' | 'conceal' | 'exaggerate'`）による `lie` 行為と `lied` ビートを追加する。`mishearing` は聞き手の `(1 - accuracy)` に比例して内容の聞き違い（`misheard` ビート）を起こす。いずれも実行時モデルへコンパイルされ、既存の `perceiveEntity`・`createEvent`・派生 `knowledgeProfiles` で動く。
 - 既存の単一場前提（`stages` および `communication` 省略時）の生成結果は従来とバイト単位で同一に保つ。
