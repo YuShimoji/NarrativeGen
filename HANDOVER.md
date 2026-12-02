@@ -14,7 +14,7 @@
 | 対象 | 状態 | 起動・確認 |
 |---|---|---|
 | 前提から物語を組む | 前提ファイル → 物語のモデル＋導出の記録。違和感判定はエンジンが決め、行為6種・見込み更新・多段連鎖（`stages`）・環境（`world_env`）・語彙スロット（`{@slot}`）・初回/再訪描写（`[entity~]`）・アーキタイプ4種・骨格と表現の二層分離（`StoryExpressionLayer`）をTSとC# SDK双方に実装済み（方法は[SP-PREMISE-001](docs/specs/premise-driven-story.md)） | `npm run generate:story -- models/premises/brass-weight.json` → Studioの物語選択「六目の分銅（前提から生成）」「峡谷踏査（前提から生成）」。[導出の記録の見本](docs/samples/premise-story-cheeseburger-weight-review-ja.md) |
-| Studio（主画面） | 実行（本文＋判断の列＋道筋）、点検、その場で編集（範囲は[SP-STUDIO-001](docs/specs/studio-rebuild.md) 4・6節。語彙スロット・会話テンプレート・表現保持再生成・Wave 2 受入確認ページを含む）。`models/`の物語は「保存」で元のJSONへ書き戻し、`models/generated/`は「写して育てる」で`models/examples/`へ写す。ルート `build:all`/`test` および CI `studio` ジョブに統合済み | `npm run dev:studio` → `http://127.0.0.1:5185/`、Studio試験は `npm run test:studio`（11件）、エンジン試験は `npm run test:engine`（416件） |
+| Studio（主画面） | 実行（本文＋判断の列＋道筋）、点検、その場で編集（範囲は[SP-STUDIO-001](docs/specs/studio-rebuild.md) 4・6節。語彙スロット・会話テンプレート・表現保持再生成・Wave 2 受入確認ページを含む）。`models/`の物語は「保存」で元のJSONへ書き戻し、`models/generated/`は「写して育てる」で`models/examples/`へ写す。ルート `build:all`/`test` および CI `studio` ジョブに統合済み | `npm run dev:studio` → `http://127.0.0.1:5185/`、Studio試験は `npm run test:studio`（12件）、エンジン試験は `npm run test:engine`（416件） |
 | エンジンの判断の記録 | 物の性質で選択肢が開閉し、証言などの出来事で条件付きの本文が変わる。Studioの判断欄には条件が変わった手数と操作、更新された出来事の値が出る。点検は待つ操作や証言の更新を含む道筋をたどる | [レシートの矛盾](http://127.0.0.1:5185/?story=originality-spine-probe)でミラに照合を頼み、台帳へ進む条件の出所を見る。[判断の仕様](docs/specs/studio-rebuild.md) |
 | 画面フレーム（SP-SCREEN-001） | TSとC# SDKが同じ経路から同じ画面情報を出す。UnityのEditor試遊とWritingPageのReaderで「藍布の耳」の固定経路を確認済み | `npm run check:screen-frames`、Studio試験、.NET試験（`ScreenFrameConformanceTests`）。[仕様](docs/specs/screen-frame.md) |
 | 旧Web Tester | 編集・グラフ・export等。置き換えまで残し、新機能は足さない | `npm run dev`（port 5173が他projectと衝突する時は下の注意） |
@@ -39,7 +39,7 @@ WritingPageで書いた本文・話者・分岐をStudioで試遊し、原稿に
 
 ## 人の確認待ち（Wave 2 受入確認）
 
-`npm run dev:studio` を起動し、[Wave 2 受入確認ページ](http://127.0.0.1:5185/acceptance.html)（Studio 上部の物語選択 →「Wave 2 受入確認を開く…」からも開ける）を使うと、以下の4必須項目＋1任意項目をリンク付きで順に確認し、返却用の Markdown レポートをワンクリックでコピーできます。
+`npm run dev:studio` を起動し、[Wave 2 受入確認ページ](http://127.0.0.1:5185/acceptance.html)（Studio 上部の物語選択 →「Wave 2 受入確認を開く…」からも開ける）を使うと、以下の4必須項目＋1任意項目をリンク付きで順に確認し、返却用の Markdown レポートをワンクリックでコピーできます。12/02 に AI 側で多段前提の保存・再読込修正とポップアップブロック時の同タブ遷移フォールバックを適用し、カード 1〜5 の技術 E2E（非破壊）を検証済み。残る主観判断（G0 の手応えと旧 Web Tester 退役判断）は本人の最終確認待ち、Wave 3 の優先方針は **3A（Studio完結と旧Web Tester退役）** に決定済み。
 
 | 確認 | 何が決まるか | 手順 | 返すもの |
 |---|---|---|---|
@@ -66,10 +66,10 @@ Studio編集の確認手順:
 
 | 項目 | purpose / effect | requirements | state / owner | next move |
 |---|---|---|---|---|
-| 前提から一本を作る | 前提と意図を入力し、同じ試算の物語を再生・編集・保存する | [Studio](http://127.0.0.1:5185/) の物語の一覧 →「前提入力を開く」→「自分の前提を作る」 | 制作経路あり / 作者受入前 | 「この物語を開く」→結末→本文編集→「物語を保存」→一覧から「物語のファイルを開く」。前提は「前提を保存／開く」で再試算 |
-| 前提生成の拡張 | 複数の物と場、時間の経過、又聞き・嘘・聞き違い | userがどれを先にするか | proposed / shared | userが選んだものから着手 |
-| Studio編集の受入 | 旧Web Testerを開かずに物語を直せるかを確かめる | userが実際の物語で試す | pending / user | 上の手順 |
-| 編集の残り | 経過数（`timeWindow`）条件、変数演算（`modifyVariable`）効果、性質名の改名（言い換え辞書・会話テンプレート・表現保持再生成・`wp-ng-0.3` 非破壊反映は実装済み） | 受入で観測した摩擦から順を決める | partial / assistant | Wave 2 受入結果を見て Wave 3A で作業単位を切る |
+| 前提から一本を作る | 前提と意図を入力し、同じ試算の物語を再生・編集・保存する | [Studio](http://127.0.0.1:5185/) の物語の一覧 →「前提入力を開く」→「自分の前提を作る」 | 技術E2E検証済み（単段・多段保存/再読込含む）／最終受入待ち | 本人の受入仮レポート確認後、3Aで前提入力本番化を進める |
+| 前提生成の拡張 | 複数の物と場、時間の経過、又聞き・嘘・聞き違い | userがどれを先にするか | proposed / shared | 3A完了後、userが選んだものから着手 |
+| Studio編集の受入 | 旧Web Testerを開かずに物語を直せるかを確かめる | userが実際の物語で試す | 技術E2E検証済み／退役判断待ち / user | 本人の退役確認後、3Aで棚卸しと残UIを完了 |
+| 編集の残り | 経過数（`timeWindow`）条件、変数演算（`modifyVariable`）効果、性質名の改名（言い換え辞書・会話テンプレート・表現保持再生成・`wp-ng-0.3` 非破壊反映は実装済み） | Wave 3 優先方針（3A選択済み） | next (3A) / assistant | 3A（Studio完結・残編集UI・前提入力本番化・`checkModel`改善）に着手 |
 | 旧Web Tester退役 | 二つの画面の維持をやめる | 移す機能の棚卸しと退役条件 | proposed / shared | 編集の作業単位の後 |
 | 点検の打ち切り緩和 | 数値が増え続ける物語でも全体を点検できる | 状態の同一視の方法を仕様で決める | proposed / assistant | 受入後 |
 | `docs/AUTHORING_GUIDE.md`の更新 | 旧Web Tester中心の手順を7工程へ合わせる | なし（行為と式は採用済み） | proposed / assistant | 約32KBの文書の全面更新になるため、別の作業単位で書く |

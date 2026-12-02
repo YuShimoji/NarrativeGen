@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as edit from '../src/edit.js'
-import { makeMultiPremise, makePremise } from '../src/premise-form.js'
+import { makeMultiPremise, makePremise, readPremiseFile } from '../src/premise-form.js'
 
 const base = () => ({
   modelType: 'adventure-playthrough',
@@ -177,4 +177,82 @@ test('lexicon slots, conversation templates, snippets, and multi-stage premise b
   assert.deepEqual(rebuilt.model.paraphraseLexicon.air_feel, ['作者が書いた風の表現'])
   assert.equal(rebuilt.model.conversationTemplates.length, 1)
   assert.equal(rebuilt.model.entities.thing.description, '再生成で残る説明')
+})
+
+test('readPremiseFile round-trips single-stage and multi-stage premises and rejects invalid shapes', () => {
+  const singleInput = {
+    title: 'Single',
+    thing: '石',
+    property: '重さ',
+    actual: 10,
+    people: [{ id: 'person_1', name: 'A', domain: 'd', accuracy: 0.8, tolerance: 0.1, expected: 5 }],
+    include: ['noticed'],
+    ending: 'verified',
+  }
+  const single = makePremise(singleInput)
+  const parsedSingle = readPremiseFile(single)
+  assert.equal(parsedSingle.world, null)
+  assert.deepEqual(makePremise(parsedSingle), single)
+
+  const multiInput = {
+    title: 'Multi',
+    thing: '風速計',
+    property: '風速',
+    actual: 14,
+    people: [
+      { id: 'person_1', name: 'レン', domain: 'geo', accuracy: 0.9, tolerance: 0.15, expected: 6 },
+      { id: 'person_2', name: 'ミナ', domain: 'general', accuracy: 0.5, tolerance: 0.25, expected: 13 },
+    ],
+    include: ['heard'],
+    ending: 'faded',
+    environmentName: '砂岩峡谷',
+    environmentKey: 'humidity',
+    environmentValue: '0.2',
+    lexiconKey: 'air_feel',
+    lexiconVariants: ['乾いた風', '突風'],
+    firstArchetype: 'hazard',
+    nextArchetype: 'exchange',
+    nextThing: '砂岩層',
+    nextProperty: '風化',
+    nextActual: 18,
+    continueOn: 'faded',
+  }
+  const multi = makeMultiPremise(multiInput)
+  const parsedMulti = readPremiseFile(multi)
+  assert.ok(parsedMulti.world)
+  assert.deepEqual(makeMultiPremise({ ...parsedMulti, ...parsedMulti.world }), multi)
+
+  const minimalMulti = makeMultiPremise({
+    title: 'MinimalMulti',
+    thing: '橋',
+    property: '幅',
+    actual: 4,
+    people: [{ id: 'person_1', name: '調査員', domain: 'field', accuracy: 0.7, tolerance: 0.1, expected: 3 }],
+    nextThing: '対岸',
+    nextProperty: '幅',
+    nextActual: 5,
+  })
+  const parsedMinimal = readPremiseFile(minimalMulti)
+  assert.deepEqual(makeMultiPremise({ ...parsedMinimal, ...parsedMinimal.world }), minimalMulti)
+
+  const extraProp = structuredClone(multi)
+  extraProp.unknown = true
+  assert.throws(() => readPremiseFile(extraProp))
+
+  const threeStages = structuredClone(multi)
+  threeStages.stages.push({ id: 'stage_3', focus: 'next_thing', present: ['person_1'] })
+  assert.throws(() => readPremiseFile(threeStages))
+
+  const badArchetype = structuredClone(multi)
+  badArchetype.stages[0].archetype = 'unknown'
+  assert.throws(() => readPremiseFile(badArchetype))
+
+  assert.throws(() => readPremiseFile({
+    title: 'External',
+    entities: { other: { id: 'other', name: 'X', properties: { weight: { key: 'weight', type: 'number', defaultValue: 1 } } } },
+    characters: {},
+    beliefs: [],
+    scene: { focus: 'other', present: [] },
+    wording: { propertyNames: { weight: '重さ' } },
+  }))
 })

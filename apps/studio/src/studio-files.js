@@ -4,7 +4,11 @@ const trialHash = '#trial'
 export function openTrialTab(result) {
   const data = JSON.stringify(result)
   const tab = window.open('', '_blank')
-  if (!tab) throw new Error('ブラウザで別タブの表示を許可してください。')
+  if (!tab) {
+    sessionStorage.setItem(trialKey, data)
+    location.assign(new URL(`./${trialHash}`, location.href))
+    return
+  }
   try {
     tab.opener = null
     tab.sessionStorage.setItem(trialKey, data)

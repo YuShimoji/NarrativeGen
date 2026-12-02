@@ -365,6 +365,21 @@ function showSample(message) {
   status.textContent = message
 }
 
+function resetWorldFields() {
+  for (const name of ['env-name', 'env-key', 'env-value', 'lex-key', 'lex-variants', 'next-thing', 'next-property', 'next-actual']) {
+    const el = form.elements.namedItem(name)
+    if (el) el.value = ''
+  }
+  for (const name of ['stage1-archetype', 'stage2-archetype']) {
+    const el = form.elements.namedItem(name)
+    if (el) el.value = 'anomaly'
+  }
+  const continueEl = form.elements.namedItem('continue-on')
+  if (continueEl) continueEl.value = 'verified'
+  enableWorld.checked = false
+  worldField.open = false
+}
+
 function showCustom() {
   setMode('custom')
   document.getElementById('draft-sample').textContent = '自分の前提'
@@ -376,8 +391,7 @@ function showCustom() {
   for (const check of intentChecks) check.checked = false
   intentEnding.value = ''
   intentField.open = false
-  enableWorld.checked = false
-  worldField.open = false
+  resetWorldFields()
   personFields.replaceChildren()
   nextPerson = 0
   appendPerson()
@@ -416,6 +430,21 @@ premiseFile.addEventListener('change', async () => {
     for (const check of intentChecks) check.checked = fields.include.includes(check.value)
     intentEnding.value = fields.ending ?? ''
     intentField.open = fields.include.length > 0 || Boolean(fields.ending)
+    if (fields.world) {
+      enableWorld.checked = true
+      worldField.open = true
+      form.elements.namedItem('env-name').value = fields.world.environmentName
+      form.elements.namedItem('env-key').value = fields.world.environmentKey
+      form.elements.namedItem('env-value').value = fields.world.environmentValue
+      form.elements.namedItem('lex-key').value = fields.world.lexiconKey
+      form.elements.namedItem('lex-variants').value = fields.world.lexiconVariants.join('、')
+      form.elements.namedItem('next-thing').value = fields.world.nextThing
+      form.elements.namedItem('next-property').value = fields.world.nextProperty
+      form.elements.namedItem('next-actual').value = String(fields.world.nextActual)
+      form.elements.namedItem('stage1-archetype').value = fields.world.firstArchetype
+      form.elements.namedItem('stage2-archetype').value = fields.world.nextArchetype
+      form.elements.namedItem('continue-on').value = fields.world.continueOn
+    }
     status.textContent = '前提を開きました。内容を確認して試算できます。'
   } catch (error) {
     status.textContent = `前提を開けませんでした。${error.message}`

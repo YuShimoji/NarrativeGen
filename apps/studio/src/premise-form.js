@@ -132,7 +132,8 @@ function orderedJson(value) {
 /** Load only premises that this form can represent completely. */
 export function readPremiseFile(premise) {
   const isText = (value) => typeof value === 'string' && value.length > 0 && value === value.trim()
-  const invalid = () => new Error('この画面で保存した、物と数値の性質が1つの前提ファイルを選んでください。')
+  const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+  const invalid = () => new Error('この画面で保存した前提ファイルを選んでください。')
   const ids = premise?.scene?.present
   const entity = premise?.entities?.[customFocus]
   const { title } = premise ?? {}
@@ -152,12 +153,77 @@ export function readPremiseFile(premise) {
     const character = premise.characters?.[id]
     const name = character?.name
     const { domain, accuracy, tolerance } = character?.knowledgeProfiles?.[0] ?? {}
-    const expected = premise.beliefs.find((belief) => belief?.character === id)?.expectations?.[customProperty]
+    const expected = premise.beliefs.find(
+      (belief) => belief?.character === id && belief?.entity === customFocus,
+    )?.expectations?.[customProperty]
     if (![name, domain].every(isText) || ![accuracy, tolerance, expected].every(Number.isFinite)
       || accuracy < 0 || accuracy > 1 || tolerance < 0) throw invalid()
     return { id, name, domain, accuracy, tolerance, expected }
   })
   const fields = { title, thing, property, actual, people, include, ending }
-  if (orderedJson(premise) !== orderedJson(makePremise(fields))) throw invalid()
-  return fields
+
+  if (!('stages' in premise)) {
+    if (orderedJson(premise) !== orderedJson(makePremise(fields))) throw invalid()
+    return { ...fields, world: null }
+  }
+
+  if (!Array.isArray(premise.stages) || premise.stages.length !== 2) throw invalid()
+  const [stage1, stage2] = premise.stages
+  if (stage1?.id !== 'stage_1' || stage1?.focus !== customFocus || stage2?.focus !== 'next_thing' || !isText(stage2?.id)) {
+    throw invalid()
+  }
+  const firstArchetype = stage1.archetype ?? 'anomaly'
+  const nextArchetype = stage2.archetype ?? 'anomaly'
+  if (!stageArchetypes.includes(firstArchetype) || !stageArchetypes.includes(nextArchetype)) throw invalid()
+  const continueOn = Array.isArray(stage1.continueOn) && stage1.continueOn.length === 1 ? stage1.continueOn[0] : null
+  if (continueOn !== 'verified' && continueOn !== 'faded') throw invalid()
+
+  const nextEntity = premise.entities?.next_thing
+  if (!nextEntity || !isText(nextEntity.name)) throw invalid()
+  const nextPropKey = nextEntity.properties && 'next_value' in nextEntity.properties ? 'next_value' : customProperty
+  const nextActual = nextEntity.properties?.[nextPropKey]?.defaultValue
+  if (!Number.isFinite(nextActual)) throw invalid()
+  const nextProperty = nextPropKey === 'next_value' ? premise.wording?.propertyNames?.next_value : ''
+  if (nextPropKey === 'next_value' && (!isText(nextProperty) || nextProperty === property)) throw invalid()
+
+  let environmentName = ''
+  let environmentKey = ''
+  let environmentValue = ''
+  if ('environment' in premise) {
+    if (!isPlainObject(premise.environment)) throw invalid()
+    environmentName = typeof premise.environment.region_name === 'string' ? premise.environment.region_name : ''
+    const otherEnvKeys = Object.keys(premise.environment).filter((k) => k !== 'region_name')
+    if (otherEnvKeys.length > 1) throw invalid()
+    environmentKey = otherEnvKeys[0] ?? ''
+    environmentValue = environmentKey ? String(premise.environment[environmentKey] ?? '') : ''
+  }
+
+  let lexiconKey = ''
+  let lexiconVariants = []
+  if ('paraphraseLexicon' in premise) {
+    if (!isPlainObject(premise.paraphraseLexicon)) throw invalid()
+    const lexKeys = Object.keys(premise.paraphraseLexicon)
+    if (lexKeys.length > 1) throw invalid()
+    lexiconKey = lexKeys[0] ?? ''
+    lexiconVariants = lexiconKey && Array.isArray(premise.paraphraseLexicon[lexiconKey])
+      ? premise.paraphraseLexicon[lexiconKey].map(String)
+      : []
+  }
+
+  const world = {
+    environmentName,
+    environmentKey,
+    environmentValue,
+    lexiconKey,
+    lexiconVariants,
+    firstArchetype,
+    nextArchetype,
+    nextStageId: stage2.id,
+    nextThing: nextEntity.name,
+    nextProperty,
+    nextActual,
+    continueOn,
+  }
+  if (orderedJson(premise) !== orderedJson(makeMultiPremise({ ...fields, ...world }))) throw invalid()
+  return { ...fields, world }
 }
