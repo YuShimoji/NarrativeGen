@@ -1,0 +1,277 @@
+.accept-nav {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accept-nav-link {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.accept-main {
+  max-width: 1440px;
+}
+
+.accept-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+
+.accept-header h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.accept-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accept-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.accept-pill.is-done {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.accept-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.accept-items {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.accept-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.accept-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.accept-card-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.accept-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.accept-badge.is-optional {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--line);
+}
+
+.accept-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.accept-open-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.accept-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.accept-step-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.accept-step-label input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.accept-step-label.is-checked span {
+  color: var(--text-2);
+}
+
+.accept-verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  border: 0;
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  min-inline-size: 0;
+}
+
+.accept-verdicts legend {
+  float: left;
+  margin-right: 12px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.accept-verdict-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.accept-verdict-option input {
+  accent-color: var(--accent);
+}
+
+.accept-note-label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.accept-card textarea,
+.accept-sidebar textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.accept-sidebar {
+  display: grid;
+  gap: 14px;
+  position: sticky;
+  top: 72px;
+  min-width: 0;
+}
+
+.accept-wave3 h2,
+.accept-report h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.accept-track-list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.accept-track-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.accept-track-item input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+  flex: none;
+}
+
+.accept-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.accept-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.accept-status {
+  min-height: 1.4em;
+  margin: 8px 0;
+}
+
+.accept-preview {
+  font-family: var(--mono) !important;
+  font-size: 12px !important;
+  line-height: 1.5;
+  background: var(--surface-2) !important;
+}
+
+@media (max-width: 960px) {
+  .accept-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accept-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .accept-nav {
+    margin-left: 0;
+  }
+
+  .accept-card {
+    padding: 14px;
+  }
+}

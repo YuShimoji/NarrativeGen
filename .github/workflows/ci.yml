@@ -60,6 +60,24 @@ jobs:
       - name: Build
         working-directory: apps/web-tester
         run: npm run build
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install workspace (monorepo root)
+        run: npm ci
+      - name: Build engine
+        run: npm run build:engine
+      - name: Build studio
+        run: npm run build:studio
+      - name: Test studio
+        run: npm run test:studio
+      - name: Check screen frames
+        run: npm run check:screen-frames
   sdk-unity:
     runs-on: ubuntu-latest
     steps:

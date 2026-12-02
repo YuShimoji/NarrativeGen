@@ -145,6 +145,8 @@ export default defineConfig({
       input: [
         path.join(rootDir, 'index.html'),
         path.join(rootDir, 'testimony-scene.html'),
+        path.join(rootDir, 'premise-draft.html'),
+        path.join(rootDir, 'acceptance.html'),
       ],
     },
   },

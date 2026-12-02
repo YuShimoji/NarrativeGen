@@ -4,6 +4,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <AssemblyName>NarrativeGen.Unity</AssemblyName>
     <RootNamespace>NarrativeGen</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

@@ -56,7 +56,7 @@ namespace NarrativeGen.Tests
             Assert.That(next.Events.ContainsKey("dyn1"));
             Assert.AreEqual("Dynamic", next.Events["dyn1"].Name);
             Assert.That(next.Events["dyn1"].Properties!["severity"].Type, Is.EqualTo("number"));
-            Assert.That(next.Events["dyn1"].Properties["severity"].DefaultValue, Is.EqualTo(42L));
+            Assert.That(next.Events["dyn1"].Properties!["severity"].DefaultValue, Is.EqualTo(42L));
         }
 
         [Test]

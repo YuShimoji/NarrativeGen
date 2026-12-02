@@ -90,7 +90,7 @@ Remaining tasks:
 - [ ] Negative-path checks for model import/export.
 - [ ] Add backend build to the standard root/CI verification path; the backend builds when invoked directly but `build:all` and CI currently omit it.
 - [ ] Replace the Web Tester lint placeholder with an actual lint contract or explicitly remove lint from its claimed verification surface.
-- [ ] Resolve or intentionally baseline the nullable warnings in `packages/sdk-unity/Runtime/NarrativeModel.cs`; SDK build/tests pass, but repeated warnings reduce the signal quality of CI annotations.
+- [x] Resolve or intentionally baseline the nullable warnings in `packages/sdk-unity/Runtime/NarrativeModel.cs`; fixed nullable/XML comment warnings and baselined `CS1591` in `NarrativeGen.Unity.csproj`.
 - [x] E2E 間欠失敗の記録運用テンプレート追加 (`docs/operations/E2E_FLAKE_RUNBOOK.md`)
 - [x] 自動化/手動責務境界と flaky 運用基準を runbook に反映
 - [x] flaky 候補のトラッカー追加 (`docs/tasks/FLAKY_ISSUES_TRACKER.md`)

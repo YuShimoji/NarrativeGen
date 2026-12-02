@@ -1,7 +1,7 @@
 # Development Plan
 
 Status: roadmap source of truth
-Last updated: 2026-11-22 (premise-driven story adopted; rules consolidated)
+Last updated: 2026-12-02 (Studio CI/build integrated, Wave 2 acceptance UI added, wp-ng-0.3 and multi-stage premise generation reflected)
 
 This file is the single roadmap document. Agent operating rules live in `docs/REPO_LOCAL_RULES.md`; current state and next resume steps live in the root `HANDOVER.md`; feature/spec status lives in `docs/spec-index.json`; durable decisions live in `docs/governance/decision-log.md`.
 
@@ -25,7 +25,9 @@ This file is the single roadmap document. Agent operating rules live in `docs/RE
    - 2026-11-22: the user asked to systematize the workflow, make the story-construction method concrete, and prototype a system that builds a story from a few premises. [SP-PIPE-001](../specs/pipeline-workflow.md) now defines seven steps, and [SP-PREMISE-001](../specs/premise-driven-story.md) adds `generateStory` (engine perception decides who notices; premise-derived weights choose who looks, tells, checks or lets go).
    - Same day, the user adopted the weights, the intent vocabulary, the skeleton wording with probability labels, and the `models/generated/` placement; allowed rule-based construction as a product feature; asked to revise the action set (direction asked in Recordinator question `01M81TNDSDKW3DMTH8MN8CXVJ5`); and chose the next increment.
    - Delivered 2026-11-22: Studio's judgment column shows each scene's possible actions, probabilities and weight breakdown for stories built from a premise; hand-edited stories are copied to `models/examples/` with "写して育てる".
-   - 2026-11-23: the user picked the direction (more kinds of action; expectations that change with the result of an action; no path closed by who a person is). The generator now has six actions (look, look again, tell, ask, check, let go) and blends a listener's expected value and tolerance with the accounts they heard. Runtime semantics and schema are unchanged. The user adopted the formulas the same day (SP-PREMISE-001 4.3). Next candidates: a screen for writing premises, and the AUTHORING_GUIDE update.
+   - Delivered 2026-11-23: the generator now has six actions (look, look again, tell, ask, check, let go) and blends a listener's expected value and tolerance with the accounts they heard (SP-PREMISE-001 4.3).
+   - Delivered 2026-11-26 to 2026-12-01: [SP-SCREEN-001](../specs/screen-frame.md) v1 TS/C# frame parity; multi-stage premise chaining (`stages`), `environment`, `paraphraseLexicon` (`{@slot}`), `[entity~]` description tracking, `conversationTemplates`, two-layer expression separation (`StoryExpressionLayer`), and 4 stage archetypes across TS and C# SDK; VastCore `ScreenFrameBuilder` direct bridge; and [SP-WP-001](../specs/writingpage-io-contract.md) `wp-ng-0.3` Story Wiki + chapter non-destructive merge.
+   - Delivered 2026-12-02 (Wave 1 + Wave 2 readiness): Studio build (`premise-draft.html`, `acceptance.html`) and tests integrated into root scripts and CI (`studio` job + `check:screen-frames`), C# SDK build warnings cleaned up, and `apps/studio/acceptance.html` added so the author can execute Wave 2 acceptance in one place. After Wave 2, Wave 3 tracks (3A Studio completion / Web Tester retirement, 3B premise mechanics / scaling, 3C external runtime operation) will proceed with explicit per-decision explanations.
 
 2. **Public Studio private-compatibility gate (frozen during the rebuild)**
    - Frozen with the rest of the game layer on 2026-11-21. The notes below are kept for when it reopens as its own work unit.

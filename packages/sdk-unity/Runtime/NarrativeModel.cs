@@ -147,7 +147,10 @@ namespace NarrativeGen.Runtime
             var dict = new Dictionary<string, bool>();
             foreach (var flag in initialFlags)
             {
-                dict[flag.key] = flag.value;
+                if (!string.IsNullOrEmpty(flag.key))
+                {
+                    dict[flag.key!] = flag.value;
+                }
             }
             return dict;
         }
@@ -157,7 +160,10 @@ namespace NarrativeGen.Runtime
             var dict = new Dictionary<string, float>();
             foreach (var resource in initialResources)
             {
-                dict[resource.key] = resource.value;
+                if (!string.IsNullOrEmpty(resource.key))
+                {
+                    dict[resource.key!] = resource.value;
+                }
             }
             return dict;
         }
@@ -167,13 +173,14 @@ namespace NarrativeGen.Runtime
             var dict = new Dictionary<string, object>();
             foreach (var node in nodes)
             {
+                var id = node.id ?? string.Empty;
                 var nodeDict = new Dictionary<string, object>
                 {
-                    ["id"] = node.id,
-                    ["text"] = node.text,
+                    ["id"] = id,
+                    ["text"] = node.text ?? string.Empty,
                     ["choices"] = GetChoicesList(node.choices)
                 };
-                dict[node.id] = nodeDict;
+                dict[id] = nodeDict;
             }
             return dict;
         }
@@ -185,9 +192,9 @@ namespace NarrativeGen.Runtime
             {
                 var choiceDict = new Dictionary<string, object>
                 {
-                    ["id"] = choice.id,
-                    ["text"] = choice.text,
-                    ["target"] = choice.targetNodeId,
+                    ["id"] = choice.id ?? string.Empty,
+                    ["text"] = choice.text ?? string.Empty,
+                    ["target"] = choice.targetNodeId ?? string.Empty,
                     ["conditions"] = GetConditionsList(choice.conditions),
                     ["effects"] = GetEffectsList(choice.effects)
                 };
@@ -202,24 +209,27 @@ namespace NarrativeGen.Runtime
             foreach (var condition in conditions)
             {
                 var conditionDict = new Dictionary<string, object>();
+                var key = condition.key ?? string.Empty;
+                var val = condition.value ?? string.Empty;
+                var op = condition.op ?? string.Empty;
                 switch (condition.type)
                 {
                     case ConditionType.Flag:
                         conditionDict["type"] = "flag";
-                        conditionDict["key"] = condition.key;
-                        conditionDict["value"] = bool.Parse(condition.value);
+                        conditionDict["key"] = key;
+                        conditionDict["value"] = bool.Parse(val);
                         break;
                     case ConditionType.Resource:
                         conditionDict["type"] = "resource";
-                        conditionDict["key"] = condition.key;
-                        conditionDict["op"] = condition.op;
-                        conditionDict["value"] = float.Parse(condition.value);
+                        conditionDict["key"] = key;
+                        conditionDict["op"] = op;
+                        conditionDict["value"] = float.Parse(val);
                         break;
                     case ConditionType.TimeWindow:
                         conditionDict["type"] = "timeWindow";
-                        var parts = condition.value.Split('-');
-                        conditionDict["start"] = int.Parse(parts[0]);
-                        conditionDict["end"] = int.Parse(parts[1]);
+                        var parts = val.Split('-');
+                        conditionDict["start"] = parts.Length > 0 ? int.Parse(parts[0]) : 0;
+                        conditionDict["end"] = parts.Length > 1 ? int.Parse(parts[1]) : 0;
                         break;
                 }
                 list.Add(conditionDict);
@@ -233,21 +243,23 @@ namespace NarrativeGen.Runtime
             foreach (var effect in effects)
             {
                 var effectDict = new Dictionary<string, object>();
+                var key = effect.key ?? string.Empty;
+                var val = effect.value ?? string.Empty;
                 switch (effect.type)
                 {
                     case EffectType.SetFlag:
                         effectDict["type"] = "setFlag";
-                        effectDict["key"] = effect.key;
-                        effectDict["value"] = bool.Parse(effect.value);
+                        effectDict["key"] = key;
+                        effectDict["value"] = bool.Parse(val);
                         break;
                     case EffectType.AddResource:
                         effectDict["type"] = "addResource";
-                        effectDict["key"] = effect.key;
-                        effectDict["delta"] = float.Parse(effect.value);
+                        effectDict["key"] = key;
+                        effectDict["delta"] = float.Parse(val);
                         break;
                     case EffectType.Goto:
                         effectDict["type"] = "goto";
-                        effectDict["target"] = effect.value;
+                        effectDict["target"] = val;
                         break;
                 }
                 list.Add(effectDict);

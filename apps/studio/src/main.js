@@ -109,7 +109,8 @@ function fillPicker(extraName, extraLabel = '読み込んだファイル') {
   picker.innerHTML = `${loaded}<optgroup label="現行サンプル">${current}</optgroup>
     <optgroup label="レガシー">${selected ? sampleOption(selected) : ''}<option value="__archive">レガシーを開く…</option></optgroup>
     <optgroup label="ファイル"><option value="__open">物語のファイルを開く…</option>
-    ${import.meta.env.DEV ? '<option value="__premise">前提入力を開く…</option>' : ''}</optgroup>
+    <option value="__premise">前提入力を開く…</option>
+    <option value="__acceptance">Wave 2 受入確認を開く…</option></optgroup>
     <optgroup label="WritingPage"><option value="__writingpage_open">WritingPageの原稿を開く…</option>
     <option value="__writingpage_merge"${state.model ? '' : ' disabled'}>WritingPageの原稿を今の物語へ反映…</option>
     <option value="__writingpage_export"${state.model ? '' : ' disabled'}>WritingPage用の原稿を書き出す…</option></optgroup>`
@@ -1507,13 +1508,14 @@ picker.addEventListener('change', () => {
     archive.showModal()
     return
   }
-  if (['__open', '__premise', '__writingpage_open', '__writingpage_merge', '__writingpage_export'].includes(picker.value)) {
+  if (['__open', '__premise', '__acceptance', '__writingpage_open', '__writingpage_merge', '__writingpage_export'].includes(picker.value)) {
     const action = picker.value
     picker.value = pickerValue
     if (action === '__open') storyFile.click()
     else if (action === '__writingpage_open') { writingPageMode = 'open'; writingPageFile.click() }
     else if (action === '__writingpage_merge') { writingPageMode = 'merge'; writingPageFile.click() }
     else if (action === '__writingpage_export') exportWritingPage()
+    else if (action === '__acceptance') window.open('./acceptance.html', '_blank', 'noopener')
     else window.open('./premise-draft.html', '_blank', 'noopener')
     return
   }

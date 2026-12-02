@@ -108,6 +108,7 @@ namespace NarrativeGen
         public ScreenFrame Current { get; private set; }
         public string Layout => m_Layout;
 
+        /// <param name="model">Narrative model to render into screen frames.</param>
         /// <param name="layout">Force <c>standard</c> or <c>inquiry</c>. Default: inquiry when variables.表示形式 is 聞き込み.</param>
         public ScreenFrameBuilder(NarrativeModel model, string? layout = null)
         {
