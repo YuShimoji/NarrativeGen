@@ -666,14 +666,144 @@ function lastTimeWindow(conditions: Condition[] = []): number {
   return last
 }
 
-function stateKey(s: SessionState, timeHorizon: number, usage: TemplateUsageState): string {
+interface NumericBounds {
+  resourceReferenced: Set<string>
+  resourceThresholds: Map<string, number[]>
+  resourceMaxInc: Map<string, number>
+  resourceMaxDec: Map<string, number>
+  resourceExact: Set<string>
+  variableReferenced: Set<string>
+  variableThresholds: Map<string, number[]>
+  variableMaxInc: Map<string, number>
+  variableMaxDec: Map<string, number>
+  variableExact: Set<string>
+}
+
+function pushMap(map: Map<string, number[]>, key: string, value: number): void {
+  const arr = map.get(key)
+  if (arr) arr.push(value)
+  else map.set(key, [value])
+}
+
+function bumpMax(map: Map<string, number>, key: string, value: number): void {
+  if (!(value > 0)) return
+  map.set(key, Math.max(map.get(key) ?? 0, value))
+}
+
+function analyzeNumericBounds(model: Model): NumericBounds {
+  const b: NumericBounds = {
+    resourceReferenced: new Set(),
+    resourceThresholds: new Map(),
+    resourceMaxInc: new Map(),
+    resourceMaxDec: new Map(),
+    resourceExact: new Set(),
+    variableReferenced: new Set(),
+    variableThresholds: new Map(),
+    variableMaxInc: new Map(),
+    variableMaxDec: new Map(),
+    variableExact: new Set(),
+  }
+
+  const visitCond = (c: Condition | undefined): void => {
+    if (!c) return
+    if (c.type === 'resource') {
+      b.resourceReferenced.add(c.key)
+      if (typeof c.value === 'number' && Number.isFinite(c.value)) pushMap(b.resourceThresholds, c.key, c.value)
+      else b.resourceExact.add(c.key)
+    } else if (c.type === 'variable') {
+      b.variableReferenced.add(c.key)
+      if (typeof c.value === 'number' && Number.isFinite(c.value) && ['>=', '<=', '>', '<', '==', '!='].includes(c.op)) {
+        pushMap(b.variableThresholds, c.key, c.value)
+      } else {
+        b.variableExact.add(c.key)
+      }
+    } else if (c.type === 'and' || c.type === 'or') {
+      for (const child of c.conditions ?? []) visitCond(child)
+    } else if (c.type === 'not') {
+      visitCond(c.condition)
+    }
+  }
+
+  const scanText = (text: string | undefined): void => {
+    if (!text) return
+    for (const m of text.matchAll(/\{\?([^:}]*):/g)) {
+      for (const id of m[1].match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []) {
+        b.resourceReferenced.add(id)
+        b.resourceExact.add(id)
+        b.variableReferenced.add(id)
+        b.variableExact.add(id)
+      }
+    }
+  }
+
+  for (const node of Object.values(model.nodes)) {
+    scanText(node.text)
+    for (const choice of node.choices ?? []) {
+      scanText(choice.text)
+      for (const cond of choice.conditions ?? []) visitCond(cond)
+      for (const fx of choice.effects ?? []) {
+        if (fx.type === 'addResource' && Number.isFinite(fx.delta)) {
+          if (fx.delta >= 0) bumpMax(b.resourceMaxInc, fx.key, fx.delta)
+          else bumpMax(b.resourceMaxDec, fx.key, -fx.delta)
+        } else if (fx.type === 'modifyVariable') {
+          if (fx.op === '+' && Number.isFinite(fx.value)) {
+            if (fx.value >= 0) bumpMax(b.variableMaxInc, fx.key, fx.value)
+            else bumpMax(b.variableMaxDec, fx.key, -fx.value)
+          } else if (fx.op === '-' && Number.isFinite(fx.value)) {
+            if (fx.value >= 0) bumpMax(b.variableMaxDec, fx.key, fx.value)
+            else bumpMax(b.variableMaxInc, fx.key, -fx.value)
+          } else {
+            b.variableExact.add(fx.key)
+          }
+        } else if (fx.type === 'setVariable') {
+          if (typeof fx.value === 'number' && Number.isFinite(fx.value)) pushMap(b.variableThresholds, fx.key, fx.value)
+          else b.variableExact.add(fx.key)
+        }
+      }
+    }
+  }
+  for (const t of model.conversationTemplates ?? []) {
+    scanText(t.text)
+    for (const cond of t.trigger.sessionConditions ?? []) visitCond(cond)
+  }
+  return b
+}
+
+function normalizeNumericMap(
+  values: Record<string, unknown>,
+  referenced: Set<string>,
+  thresholds: Map<string, number[]>,
+  maxInc: Map<string, number>,
+  maxDec: Map<string, number>,
+  exact: Set<string>,
+): Array<[string, unknown]> {
+  return Object.keys(values).sort().map((k) => {
+    const v = values[k]
+    if (typeof v !== 'number' || !Number.isFinite(v)) return [k, v]
+    if (!referenced.has(k)) return [k, '_unref']
+    if (exact.has(k)) return [k, v]
+    const ts = thresholds.get(k)
+    if (!ts || ts.length === 0) return [k, '_unref']
+    const minT = Math.min(...ts)
+    const maxT = Math.max(...ts)
+    const inc = maxInc.get(k) ?? 0
+    const dec = maxDec.get(k) ?? 0
+    if (dec === 0) return [k, v > maxT ? maxT + 1 : v]
+    if (inc === 0) return [k, v < minT ? minT - 1 : v]
+    const lo = minT - Math.max(inc, 1) * 2
+    const hi = maxT + Math.max(dec, 1) * 2
+    return [k, Math.min(hi, Math.max(lo, v))]
+  })
+}
+
+function stateKey(s: SessionState, timeHorizon: number, usage: TemplateUsageState, bounds: NumericBounds): string {
   return JSON.stringify([
     s.nodeId,
     Math.min(s.time, timeHorizon),
     Object.keys(usage).sort().map(id => [id, usage[id]]),
-    s.flags,
-    s.resources,
-    s.variables,
+    Object.keys(s.flags).sort().map(k => [k, s.flags[k]]),
+    normalizeNumericMap(s.resources, bounds.resourceReferenced, bounds.resourceThresholds, bounds.resourceMaxInc, bounds.resourceMaxDec, bounds.resourceExact),
+    normalizeNumericMap(s.variables, bounds.variableReferenced, bounds.variableThresholds, bounds.variableMaxInc, bounds.variableMaxDec, bounds.variableExact),
     [...s.inventory].sort(),
     Object.keys(s.events ?? {}).sort().map((key) => {
       const event = s.events[key]
@@ -714,6 +844,7 @@ export function checkModel(model: Model, options: { maxStates?: number } = {}): 
   }
   for (const t of model.conversationTemplates ?? []) last = Math.max(last, lastTimeWindow(t.trigger.sessionConditions))
   const timeHorizon = Math.floor(last) + 1
+  const bounds = analyzeNumericBounds(model)
 
   const missingTargets: ModelCheck['missingTargets'] = []
   const linked = new Set<string>([model.startNode])
@@ -749,7 +880,7 @@ export function checkModel(model: Model, options: { maxStates?: number } = {}): 
   let truncated = false
   const start = startSession(model)
   const frontier: Array<{ s: SessionState; path: string[]; usage: TemplateUsageState }> = [{ s: start, path: [], usage: {} }]
-  seen.add(stateKey(start, timeHorizon, {}))
+  seen.add(stateKey(start, timeHorizon, {}, bounds))
   while (frontier.length) {
     const { s, path, usage } = frontier.shift()!
     const node = model.nodes[s.nodeId]
@@ -775,7 +906,7 @@ export function checkModel(model: Model, options: { maxStates?: number } = {}): 
         errors.push({ nodeId: s.nodeId, choiceId: c.id, message: err instanceof Error ? err.message : String(err) })
         continue
       }
-      const key = stateKey(next, timeHorizon, nextUsage)
+      const key = stateKey(next, timeHorizon, nextUsage, bounds)
       if (seen.has(key)) continue
       if (seen.size >= maxStates) {
         truncated = true

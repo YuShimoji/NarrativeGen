@@ -97,11 +97,12 @@ export function makeMultiPremise({
     premise.wording.propertyNames[nextPropKey] = nextProperty
   }
   for (const person of people) {
+    const nextExpected = Number.isFinite(person.nextExpected) ? person.nextExpected : person.expected
     premise.beliefs.push({
       character: person.id,
       entity: 'next_thing',
       domain: person.domain,
-      expectations: { [nextPropKey]: person.expected },
+      expectations: { [nextPropKey]: nextExpected },
     })
   }
   premise.stages = [
@@ -210,6 +211,14 @@ export function readPremiseFile(premise) {
       : []
   }
 
+  const peopleWithWorld = people.map((person) => {
+    const nextExpected = premise.beliefs.find(
+      (belief) => belief?.character === person.id && belief?.entity === 'next_thing',
+    )?.expectations?.[nextPropKey]
+    if (!Number.isFinite(nextExpected)) throw invalid()
+    return nextExpected !== person.expected ? { ...person, nextExpected } : person
+  })
+
   const world = {
     environmentName,
     environmentKey,
@@ -224,6 +233,6 @@ export function readPremiseFile(premise) {
     nextActual,
     continueOn,
   }
-  if (orderedJson(premise) !== orderedJson(makeMultiPremise({ ...fields, ...world }))) throw invalid()
-  return { ...fields, world }
+  if (orderedJson(premise) !== orderedJson(makeMultiPremise({ ...fields, people: peopleWithWorld, ...world }))) throw invalid()
+  return { ...fields, people: peopleWithWorld, world }
 }

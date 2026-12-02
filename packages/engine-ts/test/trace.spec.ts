@@ -230,3 +230,59 @@ describe('engine trace on every example model', () => {
     })
   }
 })
+
+describe('checkModel numeric state normalization', () => {
+  it('completes without truncation on unreferenced and bounded resource loops', () => {
+    for (const file of ['tutorial.json', 'property_test.json', 'resource_management.json']) {
+      const check = checkModel(load(file))
+      expect(check.truncated).toBe(false)
+      expect(check.errors).toEqual([])
+    }
+    const tut = checkModel(load('tutorial.json'))
+    expect(tut.endings.map((e) => e.nodeId)).toEqual(['graduation'])
+    expect(tut.unplayedNodes).toEqual([])
+  })
+
+  it('preserves multi-spend threshold reachability while bounding accumulation', () => {
+    const gated: Model = {
+      modelType: 'adventure-playthrough',
+      startNode: 'hub',
+      resources: { gold: 0 },
+      nodes: {
+        hub: {
+          id: 'hub',
+          text: 'hub',
+          choices: [
+            { id: 'work', text: 'earn', target: 'hub', effects: [{ type: 'addResource', key: 'gold', delta: 1 }] },
+            {
+              id: 'pay1',
+              text: 'pay1',
+              target: 'step1',
+              conditions: [{ type: 'resource', key: 'gold', op: '>=', value: 2 }],
+              effects: [{ type: 'addResource', key: 'gold', delta: -2 }],
+            },
+          ],
+        },
+        step1: {
+          id: 'step1',
+          text: 'step1',
+          choices: [
+            {
+              id: 'pay2',
+              text: 'pay2',
+              target: 'goal',
+              conditions: [{ type: 'resource', key: 'gold', op: '>=', value: 2 }],
+              effects: [{ type: 'addResource', key: 'gold', delta: -2 }],
+            },
+            { id: 'back', text: 'back', target: 'hub' },
+          ],
+        },
+        goal: { id: 'goal', text: 'done', choices: [] },
+      },
+    }
+    const check = checkModel(gated)
+    expect(check.truncated).toBe(false)
+    expect(check.endings.map((e) => e.nodeId)).toEqual(['goal'])
+    expect(check.neverOpened).toEqual([])
+  })
+})

@@ -50,15 +50,25 @@ function field(id, personLabel, key, label, value, attributes, className = '') {
   </label>`
 }
 
+function syncWorldVisibility() {
+  const show = form.dataset.mode === 'custom' && enableWorld.checked
+  form.dataset.world = show ? 'on' : ''
+  const header = document.getElementById('draft-next-expected-label')
+  if (header) header.hidden = !show
+  for (const el of personFields.querySelectorAll('.draft-next-expected')) el.hidden = !show
+}
+
 function personRow(id, personLabel, values, custom = false) {
   const input = (key, label, attributes, className) =>
     field(id, personLabel, key, label, values[key] ?? '', attributes, className)
+  const nextVal = values.nextExpected !== undefined && values.nextExpected !== values.expected ? values.nextExpected : ''
   return `<div class="draft-person" data-person-id="${esc(id)}" role="group" aria-label="${esc(personLabel)}">
     ${custom ? input('name', '名前', 'type="text"', 'draft-person-name') : `<strong>${esc(personLabel)}</strong>`}
     ${input('domain', '知識の分野', 'type="text"')}
     ${input('accuracy', '正確さ', 'type="number" min="0" max="1" step="any"')}
     ${input('tolerance', '許容幅', 'type="number" min="0" step="any"')}
     ${custom ? input('expected', '見込みの値', 'type="number" step="any"') : input('expected', '重さの見込み', 'type="number" min="0" step="any"')}
+    ${custom ? `<label class="draft-next-expected" hidden><span class="draft-field-label" aria-hidden="true">第2段階の見込み</span><input name="${esc(id)}-next-expected" aria-label="${esc(personLabel)}の第2段階の見込み" value="${esc(nextVal)}" type="number" step="any" placeholder="第1段階と同じ" /></label>` : ''}
     ${custom ? `<button type="button" class="btn draft-remove-person" data-remove-person aria-label="${esc(personLabel)}を外す">外す</button>` : ''}
   </div>`
 }
@@ -67,6 +77,7 @@ function appendPerson() {
   nextPerson += 1
   personFields.insertAdjacentHTML('beforeend', personRow(`person_${nextPerson}`, `人物${nextPerson}`, { domain: 'general' }, true))
   updateRemoveButtons()
+  syncWorldVisibility()
   return personFields.lastElementChild
 }
 
@@ -109,7 +120,13 @@ function readCustom(fields) {
     const accuracy = Number(fields.get(`${id}-accuracy`))
     const tolerance = Number(fields.get(`${id}-tolerance`))
     const expected = Number(fields.get(`${id}-expected`))
-    return { id, name, domain, accuracy, tolerance, expected }
+    const rawNextExpected = enableWorld.checked ? fields.get(`${id}-next-expected`)?.trim() : ''
+    const nextExpected = rawNextExpected !== undefined && rawNextExpected !== '' && Number.isFinite(Number(rawNextExpected))
+      ? Number(rawNextExpected)
+      : undefined
+    return nextExpected !== undefined
+      ? { id, name, domain, accuracy, tolerance, expected, nextExpected }
+      : { id, name, domain, accuracy, tolerance, expected }
   })
   const baseArgs = {
     title: fields.get('story-title').trim(),
@@ -345,6 +362,7 @@ function setMode(mode) {
   addPerson.hidden = !custom
   document.getElementById('draft-actual-label').textContent = custom ? '実際の値' : '重さの実際の値'
   document.getElementById('draft-expected-label').textContent = custom ? '見込みの値' : '重さの見込み'
+  syncWorldVisibility()
 }
 
 function showSample(message) {
@@ -444,6 +462,7 @@ premiseFile.addEventListener('change', async () => {
       form.elements.namedItem('stage1-archetype').value = fields.world.firstArchetype
       form.elements.namedItem('stage2-archetype').value = fields.world.nextArchetype
       form.elements.namedItem('continue-on').value = fields.world.continueOn
+      syncWorldVisibility()
     }
     status.textContent = '前提を開きました。内容を確認して試算できます。'
   } catch (error) {
@@ -483,6 +502,7 @@ personFields.addEventListener('click', (event) => {
   markStale()
   next.focus()
 })
+enableWorld.addEventListener('change', syncWorldVisibility)
 form.addEventListener('input', markStale)
 
 function showTrial(premise, story, custom) {

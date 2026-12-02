@@ -256,3 +256,85 @@ test('readPremiseFile round-trips single-stage and multi-stage premises and reje
     wording: { propertyNames: { weight: '重さ' } },
   }))
 })
+
+test('timeWindow, modifyVariable, renameEntityProperty, and per-person nextExpected work cleanly', () => {
+  const m = knowing()
+  m.variables = { score: 10 }
+  const tw = edit.newRule(m, 'conditions', 'timeWindow')
+  assert.deepEqual(tw, { type: 'timeWindow', start: 0, end: 5 })
+  const mv = edit.newRule(m, 'effects', 'modifyVariable')
+  assert.deepEqual(mv, { type: 'modifyVariable', key: 'score', op: '+', value: 1 })
+  assert.equal(edit.keyKind(mv), 'variable')
+
+  // Add shadowing child and inherited child to verify renameEntityProperty scope
+  m.entities.shadowChild = {
+    id: 'shadowChild',
+    name: 'Shadow',
+    parentEntity: 'thing',
+    properties: { weight: { key: 'weight', type: 'number', defaultValue: 99 } },
+  }
+  m.knowledgeRules = {
+    r1: { character: 'mira', entity: 'thing', domain: 'craft', expectations: { weight: 10 } },
+    r2: { character: 'mira', entity: 'child', domain: 'craft', expectations: { weight: 12 } },
+    r3: { character: 'mira', entity: 'shadowChild', domain: 'craft', expectations: { weight: 99 } },
+  }
+  m.perceptionPolicies = [
+    { id: 'p1', trigger: { node: 'a' }, character: 'mira', entity: 'child', domain: 'craft', expectations: { weight: 12 } },
+  ]
+  m.nodes.a.text = '重さ [thing.weight] / 子 [child.weight] / 影 [shadowChild.weight] / [thing.weight_extra]'
+  m.nodes.a.choices[0].text = '見る [thing.weight]'
+  m.nodes.a.choices[0].conditions.push({
+    type: 'and',
+    conditions: [
+      { type: 'property', entity: 'thing', key: 'weight', op: '>=', value: 5 },
+      { type: 'not', condition: { type: 'property', entity: 'child', key: 'weight', op: '==', value: 0 } },
+      { type: 'property', entity: 'shadowChild', key: 'weight', op: '==', value: 99 },
+    ],
+  })
+  m.nodes.a.choices[0].effects = [
+    { type: 'perceiveEntity', character: 'mira', entity: 'thing', domain: 'craft', expectations: { weight: 10 } },
+  ]
+  m.conversationTemplates = [
+    {
+      id: 't1',
+      trigger: { sessionConditions: [{ type: 'property', entity: 'child', key: 'weight', op: '>', value: 1 }] },
+      text: 'tpl [child.weight]',
+    },
+  ]
+
+  edit.renameEntityProperty(m, 'thing', 'weight', 'mass')
+  assert.equal('mass' in m.entities.thing.properties, true)
+  assert.equal('weight' in m.entities.thing.properties, false)
+  assert.equal(m.entities.thing.properties.mass.key, 'mass')
+  assert.equal(m.entities.shadowChild.properties.weight.defaultValue, 99)
+  assert.equal(m.knowledgeRules.r1.expectations.mass, 10)
+  assert.equal(m.knowledgeRules.r2.expectations.mass, 12)
+  assert.equal(m.knowledgeRules.r3.expectations.weight, 99)
+  assert.equal(m.perceptionPolicies[0].expectations.mass, 12)
+  assert.equal(m.nodes.a.choices[0].effects[0].expectations.mass, 10)
+  assert.equal(m.nodes.a.text, '重さ [thing.mass] / 子 [child.mass] / 影 [shadowChild.weight] / [thing.weight_extra]')
+  assert.equal(m.nodes.a.choices[0].text, '見る [thing.mass]')
+  assert.equal(m.nodes.a.choices[0].conditions[1].conditions[0].key, 'mass')
+  assert.equal(m.nodes.a.choices[0].conditions[1].conditions[1].condition.key, 'mass')
+  assert.equal(m.nodes.a.choices[0].conditions[1].conditions[2].key, 'weight')
+  assert.equal(m.conversationTemplates[0].trigger.sessionConditions[0].key, 'mass')
+  assert.equal(m.conversationTemplates[0].text, 'tpl [child.mass]')
+
+  const staged = makeMultiPremise({
+    title: 'StageExpect',
+    thing: '橋',
+    property: '長さ',
+    actual: 10,
+    people: [
+      { id: 'person_1', name: 'A', domain: 'd', accuracy: 0.9, tolerance: 0.1, expected: 10, nextExpected: 50 },
+      { id: 'person_2', name: 'B', domain: 'd', accuracy: 0.6, tolerance: 0.2, expected: 12 },
+    ],
+    nextThing: '谷',
+    nextProperty: '深さ',
+    nextActual: 80,
+  })
+  const parsedStaged = readPremiseFile(staged)
+  assert.equal(parsedStaged.people[0].nextExpected, 50)
+  assert.equal(parsedStaged.people[1].nextExpected, undefined)
+  assert.deepEqual(makeMultiPremise({ ...parsedStaged, ...parsedStaged.world }), staged)
+})

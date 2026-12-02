@@ -163,6 +163,7 @@ export const CONDITION_KINDS = {
   resource: { label: '数値', make: (key) => ({ type: 'resource', key, op: '>=', value: 1 }) },
   variable: { label: '変数', make: (key) => ({ type: 'variable', key, op: '==', value: '' }) },
   hasItem: { label: '持ち物', make: (key) => ({ type: 'hasItem', key, value: true }) },
+  timeWindow: { label: '経過数', make: () => ({ type: 'timeWindow', start: 0, end: 5 }) },
   knowledgeRule: { label: '知識ルールで気づく', make: (rule) => ({ type: 'knowledgeRule', rule, result: 'noticed' }) },
   property: { label: '物の性質', make: (entity, key) => ({ type: 'property', entity, key, op: '==', value: '' }) },
   and: { label: 'すべてを満たす', make: (inner) => ({ type: 'and', conditions: [inner] }) },
@@ -174,6 +175,7 @@ export const EFFECT_KINDS = {
   setFlag: { label: 'フラグを変える', make: (key) => ({ type: 'setFlag', key, value: true }) },
   addResource: { label: '数値を足す', make: (key) => ({ type: 'addResource', key, delta: 1 }) },
   setVariable: { label: '変数を決める', make: (key) => ({ type: 'setVariable', key, value: '' }) },
+  modifyVariable: { label: '変数を計算する', make: (key) => ({ type: 'modifyVariable', key, op: '+', value: 1 }) },
   createEvent: { label: '出来事を起こす', make: (key) => ({ type: 'createEvent', id: key, name: key }) },
   addItem: { label: '持ち物を得る', make: (key) => ({ type: 'addItem', key }) },
   removeItem: { label: '持ち物を失う', make: (key) => ({ type: 'removeItem', key }) },
@@ -190,6 +192,7 @@ export function newRule(model, field, kind) {
     }
     return EFFECT_KINDS[kind].make(keys[keyKind({ type: kind })]?.[0] ?? `new_${kind.toLowerCase()}`)
   }
+  if (kind === 'timeWindow') return CONDITION_KINDS.timeWindow.make()
   if (kind === 'and' || kind === 'or' || kind === 'not') return CONDITION_KINDS[kind].make(newRule(model, field, 'flag'))
   if (kind === 'knowledgeRule') return CONDITION_KINDS.knowledgeRule.make(keys.rule[0] ?? addKnowledgeRule(model))
   if (kind === 'property') {
@@ -275,6 +278,66 @@ export function addEntityProperty(model, entityId, key, type = 'number') {
   if (!e.properties) e.properties = {}
   if (e.properties[key]) throw new Error(`性質 ${key} は既にあります`)
   e.properties[key] = { key, type, defaultValue: DEFAULT_BY_TYPE[type] }
+}
+
+/**
+ * Renames an entity's own property and propagates the rename to inherited
+ * child entities, property conditions, expectations, and [entity.prop] text.
+ */
+export function renameEntityProperty(model, entityId, oldKey, newKey) {
+  const e = model.entities?.[entityId]
+  if (!e) throw new Error(`物 ${entityId} がありません`)
+  if (!e.properties?.[oldKey]) throw new Error(`性質 ${oldKey} がありません`)
+  if (!newKey || /\s|\./.test(newKey)) throw new Error('性質の名前は空白と「.」を含まない文字にしてください')
+  if (newKey === oldKey) return
+  if (e.properties[newKey]) throw new Error(`性質 ${newKey} は既にあります`)
+
+  const affected = new Set([entityId])
+  for (const [id, ent] of Object.entries(model.entities ?? {})) {
+    if (id === entityId || Object.hasOwn(ent.properties ?? {}, oldKey)) continue
+    const seen = new Set([id])
+    for (let cur = ent.parentEntity; cur && model.entities?.[cur] && !seen.has(cur); cur = model.entities[cur].parentEntity) {
+      seen.add(cur)
+      if (cur === entityId) {
+        affected.add(id)
+        break
+      }
+      if (Object.hasOwn(model.entities[cur].properties ?? {}, oldKey)) break
+    }
+  }
+
+  e.properties = sameOrder(e.properties, oldKey, newKey, { ...e.properties[oldKey], key: newKey })
+
+  const visitCond = (c) => {
+    if (!c || typeof c !== 'object') return
+    if (c.type === 'property' && affected.has(c.entity) && c.key === oldKey) c.key = newKey
+    for (const x of c.conditions ?? []) visitCond(x)
+    if (c.condition) visitCond(c.condition)
+  }
+  const renameExpectation = (obj) => {
+    if (!obj || !affected.has(obj.entity) || !obj.expectations) return
+    if (Object.hasOwn(obj.expectations, oldKey) && !Object.hasOwn(obj.expectations, newKey)) {
+      obj.expectations = sameOrder(obj.expectations, oldKey, newKey, obj.expectations[oldKey])
+    }
+  }
+  const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const tokenRe = new RegExp(`\\[(${[...affected].map(escRe).join('|')})\\.${escRe(oldKey)}(?=[\\]\\s=!<>.])`, 'g')
+  const rewriteText = (text) => (typeof text === 'string' ? text.replace(tokenRe, `[$1.${newKey}`) : text)
+
+  for (const n of Object.values(model.nodes ?? {})) {
+    if (typeof n.text === 'string') n.text = rewriteText(n.text)
+    for (const c of n.choices ?? []) {
+      if (typeof c.text === 'string') c.text = rewriteText(c.text)
+      for (const cond of c.conditions ?? []) visitCond(cond)
+      for (const fx of c.effects ?? []) if (fx.type === 'perceiveEntity') renameExpectation(fx)
+    }
+  }
+  for (const r of Object.values(model.knowledgeRules ?? {})) renameExpectation(r)
+  for (const p of model.perceptionPolicies ?? []) renameExpectation(p)
+  for (const t of model.conversationTemplates ?? []) {
+    if (typeof t.text === 'string') t.text = rewriteText(t.text)
+    for (const cond of t.trigger?.sessionConditions ?? []) visitCond(cond)
+  }
 }
 
 /** Where a character or entity is referred to (so the editor only deletes unused ones). */
@@ -424,6 +487,7 @@ export function keyKind(rule) {
       return 'resource'
     case 'variable':
     case 'setVariable':
+    case 'modifyVariable':
       return 'variable'
     case 'hasItem':
     case 'addItem':

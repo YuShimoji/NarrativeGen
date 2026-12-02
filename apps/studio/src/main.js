@@ -616,6 +616,8 @@ const RULE_OPS = {
   variable: ['==', '!=', 'contains', '!contains', '>=', '<=', '>', '<'],
 }
 const OP_LABEL = { '>=': '以上', '<=': '以下', '>': 'より大きい', '<': '未満', '==': 'と等しい', '!=': 'と違う', contains: 'を含む', '!contains': 'を含まない' }
+const MODIFY_OPS = ['+', '-', '*', '/']
+const MODIFY_OP_LABEL = { '+': 'に足す（+）', '-': 'から引く（-）', '*': 'を掛ける（×）', '/': 'で割る（÷）' }
 const TRUE_LABEL = {
   flag: ['オン', 'オフ'],
   setFlag: ['オンにする', 'オフにする'],
@@ -712,10 +714,15 @@ function ruleHtml(rule, path, field) {
       parts.push(`<span>に</span><input class="rule-val" type="number" value="${esc(rule.delta)}" ${at([...path, 'delta'])} data-type="num" aria-label="足す量">`)
     } else if (rule.type === 'setVariable') {
       parts.push(`<span>を</span><input class="rule-val" value="${esc(rule.value)}" ${at([...path, 'value'])} aria-label="値" size="6">`)
+    } else if (rule.type === 'modifyVariable') {
+      parts.push(`<select ${at([...path, 'op'])} aria-label="演算">${options(MODIFY_OPS, rule.op, (v) => MODIFY_OP_LABEL[v] ?? v)}</select><input class="rule-val" type="number" step="any" value="${esc(rule.value)}" ${at([...path, 'value'])} data-type="num" aria-label="計算する値">`)
     } else if (rule.type === 'createEvent') {
       parts.push(`<span>名前</span><input class="rule-val" value="${esc(rule.name)}" ${at([...path, 'name'])} aria-label="出来事の名前" size="10">`)
     }
     return `<span class="rule"><span class="rule-kind">${esc(label)}</span>${parts.join('')}${remove}</span>`
+  }
+  if (rule.type === 'timeWindow') {
+    return `<span class="rule"><span class="rule-kind">${esc(label)}</span><span>経過</span><input class="rule-val" type="number" min="0" step="1" value="${esc(rule.start)}" ${at([...path, 'start'])} data-type="num" aria-label="開始手数"><span>〜</span><input class="rule-val" type="number" min="0" step="1" value="${esc(rule.end)}" ${at([...path, 'end'])} data-type="num" aria-label="終了手数"><span>手の間</span>${remove}</span>`
   }
   if (rule.type === 'knowledgeRule') {
     const def = m.knowledgeRules?.[rule.rule]
@@ -749,7 +756,7 @@ function ruleHtml(rule, path, field) {
     return `<div class="rule rule-block"><div class="pf-row"><span class="rule-kind">${esc(label)}</span>${remove}</div>${perceptionForm(rule, path, { event: true })}</div>`
   }
   const text = field === 'conditions' ? conditionSentence({ condition: rule }, state.names, current().session) : effectSentence(rule)
-  return `<span class="rule rule-fixed" title="この種類は旧Web Testerで編集">${text}${remove}</span>`
+  return `<span class="rule rule-fixed" title="この種類は削除のみ可能">${text}${remove}</span>`
 }
 
 function addRuleSelect(listPath, field) {
@@ -801,7 +808,10 @@ function defsHtml() {
     const all = edit.entityProperties(m, id)
     const rows = Object.entries(all).map(([k, p]) => {
       const inherited = !(k in own)
-      return `<tr class="${inherited ? 'inherited' : ''}"><td><span class="term">${esc(k)}</span></td><td>${esc(p.type)}</td>
+      const nameCell = inherited
+        ? `<span class="term">${esc(k)}</span>`
+        : `<input class="def-name" value="${esc(k)}" data-rename-prop="${esc(k)}" data-entity="${esc(id)}" aria-label="性質の名前（変えると参照も追従）" size="${Math.max(8, k.length)}">`
+      return `<tr class="${inherited ? 'inherited' : ''}"><td>${nameCell}</td><td>${esc(p.type)}</td>
         <td>${inherited ? `${esc(p.defaultValue ?? '')}<span class="sub">（${esc(n.entity(e.parentEntity))}から）</span>` : valueInput(['entities', id, 'properties', k, 'defaultValue'], p.defaultValue ?? '', p.type)}</td>
         <td>${inherited ? '' : removeBtn(['entities', id, 'properties', k], '性質を消す')}</td></tr>`
     }).join('')
@@ -978,6 +988,15 @@ function settle(owner, key, value) {
   if (!owner || typeof owner !== 'object') return
   if (owner.type === 'variable') {
     owner.value = ['>=', '<=', '>', '<'].includes(owner.op) ? Number(owner.value) || 0 : String(owner.value)
+  }
+  if (owner.type === 'modifyVariable') {
+    owner.value = Number.isFinite(Number(owner.value)) ? Number(owner.value) : 0
+  }
+  if (owner.type === 'timeWindow') {
+    owner.start = Math.max(0, Math.floor(Number(owner.start) || 0))
+    owner.end = Math.max(0, Math.floor(Number(owner.end) || 0))
+    if (key === 'start' && owner.start > owner.end) owner.end = owner.start
+    if (key === 'end' && owner.end < owner.start) owner.start = owner.end
   }
   if (owner.type === 'property') {
     const props = edit.entityProperties(m, owner.entity)
@@ -1433,6 +1452,20 @@ app.addEventListener('change', (event) => {
   if (el.tagName === 'SELECT') onEditChange(el)
   else if (el.type === 'checkbox' && el.dataset.path) onPathEdit(el)
   else if (el.dataset.rename !== undefined) onRename(el)
+  else if (el.dataset.renameProp !== undefined) {
+    const oldKey = el.dataset.renameProp
+    const entityId = el.dataset.entity
+    const newKey = el.value.trim()
+    if (newKey !== oldKey) {
+      try {
+        edit.renameEntityProperty(state.model, entityId, oldKey, newKey)
+        afterEdit(`entities/${entityId}`, { full: true })
+      } catch (err) {
+        state.error = err instanceof Error ? err.message : String(err)
+        render()
+      }
+    }
+  }
   else if (el.dataset.renameLexicon !== undefined) {
     const oldKey = el.dataset.renameLexicon
     const newKey = el.value.trim()

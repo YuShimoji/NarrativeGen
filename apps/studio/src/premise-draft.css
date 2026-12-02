@@ -49,6 +49,9 @@
 .draft-form[data-mode="custom"] :is(.draft-people-head, .draft-person) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) repeat(3, minmax(0, .7fr)) 3.25rem;
 }
+.draft-form[data-mode="custom"][data-world="on"] :is(.draft-people-head, .draft-person) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) repeat(4, minmax(0, .7fr)) 3.25rem;
+}
 .draft-person .draft-remove-person { padding-inline: 8px; }
 .draft-add-person { margin-top: 12px; }
 .draft-field-label { display: none; }
@@ -148,7 +151,7 @@
   .draft-card { padding: 14px; }
   .draft-form .draft-thing-fields, .draft-form[data-mode="custom"] .draft-thing-fields { grid-template-columns: minmax(0, 1fr); }
   .draft-form .draft-people-head { display: none; }
-  .draft-person, .draft-form[data-mode="custom"] .draft-person { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .draft-person, .draft-form[data-mode="custom"] .draft-person, .draft-form[data-mode="custom"][data-world="on"] .draft-person { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .draft-person strong, .draft-person .draft-person-name { grid-column: 1 / -1; }
   .draft-person .draft-remove-person { justify-self: start; align-self: end; }
   .draft-field-label { display: inline; }
