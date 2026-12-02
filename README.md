@@ -1,6 +1,6 @@
 # NarrativeGen
 
-NarrativeGen is an experimental, entity- and property-driven narrative generation engine. The primary model is JSON and the TypeScript engine owns runtime semantics. **Studio** (`apps/studio`) shows what the engine decided and why (perception, events, inserted text, choice gates, whole-story checks). The older Web Tester remains for editing and export until Studio replaces it. The game layer (play presentation, Unity SDK, Public Studio) is frozen during the 2026-11 rebuild; see [`docs/specs/studio-rebuild.md`](docs/specs/studio-rebuild.md).
+NarrativeGen is an experimental, entity- and property-driven narrative generation engine. The primary model is JSON and the TypeScript engine owns runtime semantics. **Studio** (`apps/studio`) is the single authoring and playback surface: it shows what the engine decided and why (perception, events, inserted text, choice gates, whole-story checks), edits stories in place, and builds stories from premises (`premise-draft.html`). The game layer (play presentation, Unity SDK, Public Studio) is frozen during the rebuild except for approved compatibility bridges; see [`docs/specs/studio-rebuild.md`](docs/specs/studio-rebuild.md).
 
 ## Resume First
 
@@ -46,8 +46,7 @@ The current canonical playable artifact is:
 - Generated specimen model: [`docs/samples/generated-specimen-model.json`](docs/samples/generated-specimen-model.json)
 - Generated specimen human review surface: [`docs/samples/generated-specimen-review-ja.md`](docs/samples/generated-specimen-review-ja.md)
 - SP-DTYARN generator bridge readiness: [`docs/samples/spdtyarn-generator-bridge-readiness.md`](docs/samples/spdtyarn-generator-bridge-readiness.md)
-- Web Tester sample: select `vertical-slice.json`, then click `実行`
-- Web Tester CSV sample: click `Sample CSV` to load `authoring-sample.csv`, then use `CSV` export/re-import for the spreadsheet roundtrip.
+- Studio sample: select `vertical-slice.json` (under 「レガシーを開く…」) to trace and play
 
 For human review of the authoring sample, open the Japanese review surface first. Use the detailed readback for exact route steps, the JSON trace for machine-readable state, and the logic audit for audit history.
 
@@ -59,8 +58,7 @@ Shortest local review:
 
 ```powershell
 npm run dev
-# open http://localhost:5173/
-# select vertical-slice.json -> 実行
+# open http://127.0.0.1:5185/?story=vertical-slice
 ```
 
 The proof route is:
@@ -77,8 +75,7 @@ This route must stay playable before broader test, lint, CI, schema, or refactor
 - `packages/backend/` - Express REST API
 - `packages/sdk-unity/` - Unity C# SDK in UPM package form
 - `packages/tests/` - .NET tests for the Unity SDK
-- `apps/studio/` - Studio: engine judgment viewer, whole-story check and in-place editing (primary surface)
-- `apps/web-tester/` - legacy Web Tester UI (editing, export) and Playwright E2E tests; no new features
+- `apps/studio/` - Studio: engine judgment viewer, whole-story check, in-place editing, and premise input (sole authoring surface)
 - `models/` - schema, example models, spreadsheet samples, premise files (`premises/`) and stories generated from them (`generated/`)
 - `docs/` - specs, operations docs, checklists, and governance notes
 
@@ -95,8 +92,7 @@ Run from the repository root unless noted.
 ```powershell
 npm ci
 npm run check:safety
-npm run test:engine
-npm run test:e2e
+npm run test
 npm run build:all
 npm run dev
 ```
@@ -105,19 +101,18 @@ Useful focused commands:
 
 ```powershell
 npm run check:spec-index
-npm run check:models-sync
+npm run check:screen-frames
 npm run check:encoding-safety
 npm run validate
 dotnet test .\packages\tests\NarrativeGen.Tests
 ```
 
-Web Tester runs at the Vite URL printed by `npm run dev`, normally `http://localhost:5173/`.
+Studio runs at `http://127.0.0.1:5185/` via `npm run dev` (or `npm run dev:studio`).
 
 ## Core Model and Workflow
 
 - JSON is the primary full-fidelity model format.
-- Spreadsheet CSV/TSV import/export supports writer-friendly authoring.
-- Web Tester provides visual editing, graph views, validation, play preview, inference UI, and 5-format export.
+- Studio provides judgment tracing, whole-story checking, in-place editing, premise-driven generation, and WritingPage roundtrip.
 - Unity SDK follows TypeScript engine parity; TypeScript remains the SDK source of truth.
 - Studio and WritingPage exchange hand-off 0.2 files. Studio, Unity Editor and WritingPage Reader can display the shared sample route. See the [integration handoff](HANDOVER.md#unitychatnovelgamewritingpageとの接続) for the workflow and checks.
 

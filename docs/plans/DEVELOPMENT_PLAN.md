@@ -1,7 +1,7 @@
 # Development Plan
 
 Status: roadmap source of truth
-Last updated: 2026-12-02 (Wave 2 & G0 passed; Wave 3A-1 Studio editing, premise graduation, and checkModel equivalence delivered)
+Last updated: 2026-12-02 (Wave 3A complete: legacy web-tester retired and removed; Studio is sole authoring/playback surface)
 
 This file is the single roadmap document. Agent operating rules live in `docs/REPO_LOCAL_RULES.md`; current state and next resume steps live in the root `HANDOVER.md`; feature/spec status lives in `docs/spec-index.json`; durable decisions live in `docs/governance/decision-log.md`.
 
@@ -27,7 +27,7 @@ This file is the single roadmap document. Agent operating rules live in `docs/RE
    - Delivered 2026-11-22: Studio's judgment column shows each scene's possible actions, probabilities and weight breakdown for stories built from a premise; hand-edited stories are copied to `models/examples/` with "写して育てる".
    - Delivered 2026-11-23: the generator now has six actions (look, look again, tell, ask, check, let go) and blends a listener's expected value and tolerance with the accounts they heard (SP-PREMISE-001 4.3).
    - Delivered 2026-11-26 to 2026-12-01: [SP-SCREEN-001](../specs/screen-frame.md) v1 TS/C# frame parity; multi-stage premise chaining (`stages`), `environment`, `paraphraseLexicon` (`{@slot}`), `[entity~]` description tracking, `conversationTemplates`, two-layer expression separation (`StoryExpressionLayer`), and 4 stage archetypes across TS and C# SDK; VastCore `ScreenFrameBuilder` direct bridge; and [SP-WP-001](../specs/writingpage-io-contract.md) `wp-ng-0.3` Story Wiki + chapter non-destructive merge.
-   - Delivered 2026-12-02 (Wave 1 + Wave 2 + Wave 3A-1): Studio build (`premise-draft.html`, `acceptance.html`) and tests integrated into root scripts and CI (`studio` job + `check:screen-frames`), C# SDK build warnings cleaned up, and Wave 2 acceptance + G0 passed by user with Wave 3 track `3A` selected. Wave 3A-1 completed remaining Studio editing UI (`timeWindow`, `modifyVariable`, `renameEntityProperty`), `premise-draft` graduation (multi-stage save/reload, Stage 2 per-person expectations, same-tab fallback), and `checkModel` numeric state normalization (reducing truncated example models from 8 to 2). Remaining for 3A-2: confirm whether any old Web Tester export (Yarn/Ink/Twine/CSV) needs porting before physical removal of `apps/web-tester`.
+   - Delivered 2026-12-02 (Wave 1 + Wave 2 + Wave 3A): Studio build (`premise-draft.html`, `acceptance.html`) and tests integrated into root scripts and CI (`studio` job + `check:screen-frames`), C# SDK build warnings cleaned up, and Wave 2 acceptance + G0 passed by user with Wave 3 track `3A` selected. Wave 3A-1 completed remaining Studio editing UI (`timeWindow`, `modifyVariable`, `renameEntityProperty`), `premise-draft` graduation (multi-stage save/reload, Stage 2 per-person expectations, same-tab fallback), and `checkModel` numeric state normalization (reducing truncated example models from 8 to 2). Wave 3A-2 retired and removed legacy `apps/web-tester`, `scripts/sync-models.mjs`, and the `web-tester` CI job per user confirmation.
 
 2. **Public Studio private-compatibility gate (frozen during the rebuild)**
    - Frozen with the rest of the game layer on 2026-11-21. The notes below are kept for when it reopens as its own work unit.

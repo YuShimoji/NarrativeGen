@@ -64,8 +64,7 @@ function studioSave() {
 
 /**
  * Dev-only route for stories built from a premise. models/generated stays rebuildable,
- * so a story the author wants to edit is copied to models/examples/ under a free name
- * (and to the legacy tester's mirror, which check:models-sync compares).
+ * so a story the author wants to edit is copied to models/examples/ under a free name.
  */
 function studioGrow() {
   return {
@@ -100,8 +99,6 @@ function studioGrow() {
           stripGeneratedChoiceLabels(model)
           const text = JSON.stringify(model, null, 2) + '\n'
           fs.writeFileSync(path.resolve(examples, `${name}.json`), text, 'utf8')
-          const mirror = path.resolve(repoRoot, 'apps/web-tester/models/examples')
-          if (fs.existsSync(mirror)) fs.writeFileSync(path.resolve(mirror, `${name}.json`), text, 'utf8')
           return reply(200, { ok: true, file: `models/examples/${name}.json`, model })
         } catch (err) {
           return reply(500, { ok: false, error: err instanceof Error ? err.message : String(err) })

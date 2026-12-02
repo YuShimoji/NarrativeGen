@@ -335,11 +335,11 @@
   {
     "id": "SP-STUDIO-001",
     "title": "Studio Rebuild and Engine Trace",
-    "status": "partial",
-    "pct": 80,
+    "status": "done",
+    "pct": 100,
     "cat": "core",
     "file": "docs/specs/studio-rebuild.md",
-    "summary": "2026-11-21 rebuild: read-only engine trace (traceStart/traceStep/checkModel) and apps/studio that shows engine judgments instead of JSON; game layer frozen. In-place editing with save to models/: text, choices, conditions incl. knowledge rules, property and nested and/or/not, perception effects and scene-entry policies, characters/entities/knowledge-rule/paraphraseLexicon/conversationTemplates definitions, scene rename/delete, lexicon/description segment trace, and multi-stage premise draft support. Time-window editing and web-tester retirement remain."
+    "summary": "2026-11-21 rebuild completed in Wave 3A (2026-12-02): read-only engine trace (traceStart/traceStep/checkModel with numeric state equivalence) and apps/studio as the sole authoring/playback surface. In-place editing with save to models/: text, choices, conditions/effects incl. knowledge rules, property, timeWindow, modifyVariable, nested and/or/not, perception policies, characters/entities/property-rename/paraphraseLexicon/conversationTemplates, scene rename/delete, graduated multi-stage premise input, and WritingPage wp-ng-0.3 merge. Legacy apps/web-tester and sync-models retired and removed."
   },
   {
     "id": "SP-PREMISE-001",

@@ -1,6 +1,6 @@
 # SP-STUDIO-001: Studio Rebuild（エンジンの判断を見る作業場）
 
-**Status**: partial | **Cat**: core / ui
+**Status**: done | **Cat**: core / ui
 
 ## 1. 目的
 
@@ -23,7 +23,7 @@ userが挙げた課題（原文の要旨ではなく指摘点そのもの）:
 | 判断の記録 | `packages/engine-ts/src/trace.ts` | エンジンが下した判断を構造化した事実として返す。文言は持たない | 新設 |
 | 作業場 | `apps/studio` | 記録を描く。JSONを画面に出さない。上部の操作は物語の選択・最初から・実行/点検の3つ | 新設 |
 | ゲーム層 | Play演出・BGM・`packages/sdk-unity`・`apps/public-studio`・Sites adapter | 同じエンジンをmodel JSONとsession APIだけで使う | 凍結（userが「凍結して切り離す」を選択） |
-| 旧作業場 | `apps/web-tester` | 制作・GUI編集・export等の既存機能 | 置き換えまで残す。新機能は足さない |
+| 旧作業場 | `apps/web-tester` | 制作・GUI編集・export等の旧画面 | 2026-12-02 退役・削除済み（Git履歴に保管） |
 
 ゲーム層の凍結: 再構築中はゲーム層の機能追加・修正をしない。再開は別の作業単位として、エンジンとの接続
 （model JSON・`startSession`/`getAvailableChoices`/`applyChoice`）を変えずに行う。エンジン側の変更が
@@ -83,6 +83,4 @@ userが挙げた課題（原文の要旨ではなく指摘点そのもの）:
 
 - 2026-11-30 に「その場で編集」へ `paraphraseLexicon`・`conversationTemplates`・表現保持再生成・段階別アーキタイプを追加。
 - 2026-12-02（Wave 3A-1）に経過数（`timeWindow`）条件・変数演算（`modifyVariable`）効果の GUI 編集、性質名の改名（`renameEntityProperty`）、`premise-draft.html` 本番化（多段前提保存/再読込・第2段階見込み入力・同タブ遷移フォールバック）、`checkModel` の数値状態同一視を追加した。
-- 旧Web Tester（`apps/web-tester`）退役に向けた機能棚卸し（Wave 3A-2 で物理削除の要否を確定）:
-  - **Studio で代替済み**: 実行・判断トレース・道筋・モデル点検・その場編集（本文/選択肢/条件/効果/人物/物/知識ルール/方針/語彙/テンプレート）・WritingPage 往復・前提入力・JSON 保存/読込。
-  - **旧画面のみに残る機能**: 互換出力（Yarn / Ink / Twine / CSV 入出力）、Cytoscape グラフ編集・一括置換、凍結中の Play 演出（BGM/遷移）。これらは 3A-2 で切り捨てるか個別移植するかを user 判断で確定する。
+- 2026-12-02（Wave 3A-2）に user 判断（選択肢 1: 移植なしでそのまま退役）を受け、`apps/web-tester`、`scripts/sync-models.mjs`、CI `web-tester` ジョブを物理削除し、ルートの `dev` / `build` / `test` / `doctor` を Studio 中心へ統合した。旧画面のみにあった互換出力（Yarn / Ink / Twine / CSV）・Cytoscape グラフ・凍結中 Play 演出は Git 履歴に保管している。

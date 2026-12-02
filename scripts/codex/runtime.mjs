@@ -20,7 +20,7 @@ const stampPath = path.join(root, 'node_modules/.codex-environment.json');
 const inputs = ['package.json', 'package-lock.json', 'scripts/codex/setup.sh',
   'scripts/codex/runtime.mjs',
   'packages/engine-ts/package.json', 'packages/backend/package.json',
-  'apps/web-tester/package.json', 'apps/public-studio/package.json',
+  'apps/studio/package.json', 'apps/public-studio/package.json',
   'apps/sites-public-studio-adapter/package.json'];
 const digest = createHash('sha256');
 for (const input of inputs) digest.update(input).update(fs.readFileSync(path.join(root, input)));
@@ -42,7 +42,9 @@ if (args.includes('--record')) {
   try { previous = JSON.parse(fs.readFileSync(stampPath, 'utf8')); } catch { /* First setup has no stamp. */ }
   let present = false;
   try {
-    for (const workspace of ['apps/web-tester', 'apps/public-studio', 'apps/sites-public-studio-adapter']) {
+    const studioRequire = createRequire(path.join(root, 'apps/studio', 'package.json'));
+    studioRequire.resolve('vite/package.json');
+    for (const workspace of ['apps/public-studio', 'apps/sites-public-studio-adapter']) {
       const require = createRequire(path.join(root, workspace, 'package.json'));
       require.resolve('vite/package.json');
       require.resolve('@playwright/test/package.json');

@@ -4,6 +4,7 @@
 
 | 日付 | 決定事項 | 選択肢 | 決定理由 |
 |------|----------|--------|----------|
+| 2026-12-02 | Wave 3A-2: 旧 Web Tester（`apps/web-tester`）・`scripts/sync-models.mjs`・`web-tester` CI ジョブをそのまま物理削除して退役し、Studio 一本へ統合 | 1. そのまま削除して退役 / 2. Yarn/Ink/Twine/CSV を移植後退役 / 3. 旧画面を残す | user が選択肢 1 を選択。Studio が制作・検証・保存の主画面を完結させたため、モデル二重管理とレガシー CI 維持を終了し、旧機能の参照は Git 履歴に委ねる |
 | 2026-12-02 | Wave 2 受入承認・G0 pass・Wave 3A（Studio完結と旧Web Tester退役）着手を決定 | Wave 2 カード1〜5受入と G0 pass/fail、Wave 3（3A / 3B / 3C） | user がカード3「残編集UI（`timeWindow`等）完了後に旧Web Tester退役でOK」、カード4（G0 `originality-spine-probe`）「pass」、Wave 3「3A」を選択。これを受け 3A-1（`timeWindow`/`modifyVariable`/性質名改名、`premise-draft`本番化、`checkModel`数値同一視）を実装し、旧Web Testerの物理削除は残機能の棚卸し確認後の 3A-2 とした |
 | 2026-12-01 | SP-WP-001 `wp-ng-0.3`（Story Wiki＋章連携・非破壊マージ）を実装 | major維持 `0.3`＋二層所有分離マージ / major `1.0` 破壊変更 | VastCore Unity `6000.3.6f1` EditMode（5/5）と Studio 実ブラウザ検証（1440px/768px・`premise-draft`）通過を受けて A4 を実施。Story Wiki は表現層（`name`/`aliases`/`content`/語彙候補）、NarrativeGen は形式化パラメータ層（`properties`/`knowledgeProfiles`/`conditions`/`effects`/条件付き語彙）を保持し、`mergeWritingPageContractIntoModel` と Studio「WritingPageの原稿を今の物語へ反映…」を追加した |
 | 2026-11-30 | 第2回確認: 骨格と表現の二層分離(A1)・場面アーキタイプ4種(A2)・VastCore実機ScreenFrameBuilder直結(A3)・VastCore接続後に`wp-ng-0.3`設計着手(A4)を採用 | A1〜A4各項目で複数案を比較し全て推奨案を本人選択 | チャット`ask_question`で本人が4項目とも推奨案を選択。TS/C#双方へ`StoryExpressionLayer`と`StageArchetype`(`anomaly`/`hazard`/`exchange`/`inquiry`)、Studio再生成UIを追加し、VastCore`Packages/com.yushimoji.narrativegen`直結とC#/TS一致(`canyon-traverse-survey`含む)を確認 |

@@ -262,69 +262,69 @@ function checkTypeScriptEngine(projectRoot, options = {}) {
 }
 
 /**
- * Web Testerのビルド可能性確認
- * apps/web-tester/ の構造とビルド設定を確認
+ * Studioのビルド可能性確認
+ * apps/studio/ の構造とビルド設定を確認
  */
-function checkWebTester(projectRoot, options = {}) {
+function checkStudio(projectRoot, options = {}) {
   const quiet = options.quiet === true;
   if (!quiet) {
-    console.log('\n=== Web Tester Check ===\n');
+    console.log('\n=== Studio Check ===\n');
   }
 
   const issues = [];
   const warnings = [];
   const results = [];
 
-  const testerPath = path.join(projectRoot, 'apps', 'web-tester');
-  
-  if (!fs.existsSync(testerPath)) {
-    const msg = 'apps/web-tester/ directory not found';
+  const studioPath = path.join(projectRoot, 'apps', 'studio');
+
+  if (!fs.existsSync(studioPath)) {
+    const msg = 'apps/studio/ directory not found';
     issues.push(msg);
-    results.push(createCheckResult('tester.directory', 'ERROR', msg, { path: testerPath }));
+    results.push(createCheckResult('studio.directory', 'ERROR', msg, { path: studioPath }));
     return { issues, warnings, results };
   }
 
-  results.push(createCheckResult('tester.directory', 'OK', 'apps/web-tester/ exists', { path: testerPath }));
+  results.push(createCheckResult('studio.directory', 'OK', 'apps/studio/ exists', { path: studioPath }));
 
   // package.jsonの確認
-  const packageJsonPath = path.join(testerPath, 'package.json');
+  const packageJsonPath = path.join(studioPath, 'package.json');
   if (!fs.existsSync(packageJsonPath)) {
-    const msg = 'web-tester package.json not found';
+    const msg = 'studio package.json not found';
     issues.push(msg);
-    results.push(createCheckResult('tester.package-json', 'ERROR', msg));
+    results.push(createCheckResult('studio.package-json', 'ERROR', msg));
     return { issues, warnings, results };
   }
 
   const packageJson = JSON.parse(readFileSafe(packageJsonPath) || '{}');
-  
+
   if (!packageJson.scripts || !packageJson.scripts.build) {
-    const msg = 'web-tester package.json missing build script';
+    const msg = 'studio package.json missing build script';
     issues.push(msg);
-    results.push(createCheckResult('tester.build-script', 'ERROR', msg));
+    results.push(createCheckResult('studio.build-script', 'ERROR', msg));
   } else {
     if (!quiet) {
       console.log(` Build script: ${packageJson.scripts.build}`);
     }
-    results.push(createCheckResult('tester.build-script', 'OK', 
-      'Build script exists', 
+    results.push(createCheckResult('studio.build-script', 'OK',
+      'Build script exists',
       { script: packageJson.scripts.build }));
   }
 
   // vite.config.jsの確認
-  const viteConfigPath = path.join(testerPath, 'vite.config.js');
+  const viteConfigPath = path.join(studioPath, 'vite.config.js');
   if (fs.existsSync(viteConfigPath)) {
     if (!quiet) {
       console.log(' vite.config.js found');
     }
-    results.push(createCheckResult('tester.vite-config', 'OK', 'vite.config.js exists'));
+    results.push(createCheckResult('studio.vite-config', 'OK', 'vite.config.js exists'));
   } else {
     const msg = 'vite.config.js not found';
     warnings.push(msg);
-    results.push(createCheckResult('tester.vite-config', 'WARN', msg));
+    results.push(createCheckResult('studio.vite-config', 'WARN', msg));
   }
 
   // srcディレクトリの確認
-  const srcPath = path.join(testerPath, 'src');
+  const srcPath = path.join(studioPath, 'src');
   if (fs.existsSync(srcPath)) {
     const jsFiles = fs.readdirSync(srcPath, { recursive: true })
       .filter(f => f.endsWith('.js'));
@@ -332,58 +332,58 @@ function checkWebTester(projectRoot, options = {}) {
       if (!quiet) {
         console.log(` Source JavaScript files: ${jsFiles.length}`);
       }
-      results.push(createCheckResult('tester.source', 'OK', 
-        `Source directory contains ${jsFiles.length} JavaScript files`, 
+      results.push(createCheckResult('studio.source', 'OK',
+        `Source directory contains ${jsFiles.length} JavaScript files`,
         { fileCount: jsFiles.length }));
     } else {
       const msg = 'Source directory exists but no JavaScript files found';
       warnings.push(msg);
-      results.push(createCheckResult('tester.source', 'WARN', msg));
+      results.push(createCheckResult('studio.source', 'WARN', msg));
     }
   } else {
     const msg = 'src directory not found';
     issues.push(msg);
-    results.push(createCheckResult('tester.source', 'ERROR', msg));
+    results.push(createCheckResult('studio.source', 'ERROR', msg));
   }
 
   // distディレクトリの確認（ビルド済みか）
-  const distPath = path.join(testerPath, 'dist');
+  const distPath = path.join(studioPath, 'dist');
   if (fs.existsSync(distPath)) {
     const htmlFiles = fs.readdirSync(distPath)
       .filter(f => f.endsWith('.html'));
     if (htmlFiles.length > 0) {
       if (!quiet) {
-        console.log(` Built files in dist: index.html found`);
+        console.log(' Built files in dist: index.html found');
       }
-      results.push(createCheckResult('tester.dist', 'OK', 
-        'dist directory contains built files', 
+      results.push(createCheckResult('studio.dist', 'OK',
+        'dist directory contains built files',
         { hasIndex: htmlFiles.includes('index.html') }));
     } else {
       if (!quiet) {
         console.log(' dist directory exists but empty (needs build)');
       }
-      results.push(createCheckResult('tester.dist', 'WARN', 
+      results.push(createCheckResult('studio.dist', 'WARN',
         'dist directory exists but empty', {}));
     }
   } else {
     if (!quiet) {
       console.log(' dist directory not found (needs build)');
     }
-    results.push(createCheckResult('tester.dist', 'WARN', 
-      'dist directory not found (run npm run build:tester)', {}));
+    results.push(createCheckResult('studio.dist', 'WARN',
+      'dist directory not found (run npm run build:studio)', {}));
   }
 
   // index.htmlの確認
-  const indexHtmlPath = path.join(testerPath, 'index.html');
+  const indexHtmlPath = path.join(studioPath, 'index.html');
   if (fs.existsSync(indexHtmlPath)) {
     if (!quiet) {
       console.log(' index.html found');
     }
-    results.push(createCheckResult('tester.index-html', 'OK', 'index.html exists'));
+    results.push(createCheckResult('studio.index-html', 'OK', 'index.html exists'));
   } else {
     const msg = 'index.html not found';
     warnings.push(msg);
-    results.push(createCheckResult('tester.index-html', 'WARN', msg));
+    results.push(createCheckResult('studio.index-html', 'WARN', msg));
   }
 
   return { issues, warnings, results };
@@ -640,14 +640,14 @@ function runAllChecks(projectRoot, options = {}) {
 
   const unityCheck = checkUnityProject(projectRoot, options);
   const engineCheck = checkTypeScriptEngine(projectRoot, options);
-  const testerCheck = checkWebTester(projectRoot, options);
+  const studioCheck = checkStudio(projectRoot, options);
   const depsCheck = checkDependencies(projectRoot, options);
   const testCheck = checkTestEnvironment(projectRoot, options);
 
   const allResults = [
     ...unityCheck.results,
     ...engineCheck.results,
-    ...testerCheck.results,
+    ...studioCheck.results,
     ...depsCheck.results,
     ...testCheck.results,
   ];
@@ -655,7 +655,7 @@ function runAllChecks(projectRoot, options = {}) {
   const allIssues = [
     ...unityCheck.issues,
     ...engineCheck.issues,
-    ...testerCheck.issues,
+    ...studioCheck.issues,
     ...depsCheck.issues,
     ...testCheck.issues,
   ];
@@ -663,7 +663,7 @@ function runAllChecks(projectRoot, options = {}) {
   const allWarnings = [
     ...unityCheck.warnings,
     ...engineCheck.warnings,
-    ...testerCheck.warnings,
+    ...studioCheck.warnings,
     ...depsCheck.warnings,
     ...testCheck.warnings,
   ];
@@ -800,7 +800,8 @@ module.exports = {
   runAllChecks,
   checkUnityProject,
   checkTypeScriptEngine,
-  checkWebTester,
+  checkStudio,
+  checkWebTester: checkStudio,
   checkDependencies,
   checkTestEnvironment,
 };
