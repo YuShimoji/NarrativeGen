@@ -1,0 +1,1043 @@
+{
+  "modelType": "adventure-playthrough",
+  "startNode": "start",
+  "flags": {},
+  "resources": {},
+  "variables": {
+    "表示形式": "聞き込み",
+    "地域": "灰渡りの港（仮）",
+    "依頼名": "港鐘の噂（見本・仮）",
+    "依頼": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+  },
+  "entities": {
+    "harbor_bell": {
+      "id": "harbor_bell",
+      "name": "港の霧鐘",
+      "properties": {
+        "ring_count": {
+          "key": "ring_count",
+          "type": "number",
+          "defaultValue": 6
+        }
+      }
+    }
+  },
+  "characters": {
+    "watchman": {
+      "id": "watchman",
+      "name": "見張りのハル",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.9,
+          "tolerance": 0.1
+        }
+      ]
+    },
+    "broker": {
+      "id": "broker",
+      "name": "仲買のユキ",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.75,
+          "tolerance": 0.15
+        },
+        {
+          "domain": "harbor+watchman_lie",
+          "accuracy": 0.75,
+          "tolerance": 0.122727
+        }
+      ]
+    },
+    "pilot": {
+      "id": "pilot",
+      "name": "水先案内のレン",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.6,
+          "tolerance": 0.2
+        }
+      ]
+    },
+    "apprentice": {
+      "id": "apprentice",
+      "name": "見習いのソウ",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.35,
+          "tolerance": 0.25
+        },
+        {
+          "domain": "harbor+watchman_mishear",
+          "accuracy": 0.35,
+          "tolerance": 0.142
+        }
+      ]
+    }
+  },
+  "knowledgeRules": {
+    "belief_watchman_harbor_bell": {
+      "character": "watchman",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 4
+      }
+    },
+    "belief_broker_harbor_bell": {
+      "character": "broker",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 4
+      }
+    },
+    "belief_pilot_harbor_bell": {
+      "character": "pilot",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 6
+      }
+    },
+    "belief_apprentice_harbor_bell": {
+      "character": "apprentice",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 5.5
+      }
+    }
+  },
+  "nodes": {
+    "start": {
+      "id": "start",
+      "text": "[harbor_bell]がある。見張りのハル、仲買のユキ、水先案内のレン、見習いのソウがいる。",
+      "speaker": "霧鐘の桟橋（仮）｜港の霧鐘",
+      "choices": [
+        {
+          "id": "look_pilot",
+          "text": "水先案内のレンが見る 〔蓋然 23%〕",
+          "target": "s1_look_pilot",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "pilot",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 6
+              },
+              "eventId": "notice_pilot",
+              "eventName": "水先案内のレンの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "look_watchman",
+          "text": "見張りのハルが見る 〔蓋然 35%〕",
+          "target": "s2_look_watchman",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "watchman",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_watchman",
+              "eventName": "見張りのハルの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "look_broker",
+          "text": "仲買のユキが見る 〔蓋然 29%〕",
+          "target": "s3_look_broker",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_broker",
+              "eventName": "仲買のユキの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s1_look_pilot": {
+      "id": "s1_look_pilot",
+      "text": "水先案内のレンは[harbor_bell]を見る。鳴った回数は6のはずだと思っていて、実際の[harbor_bell.ring_count]はその見込みの幅に収まる。水先案内のレンは何も気に留めない。",
+      "speaker": "霧鐘の桟橋（仮）｜水先案内のレン",
+      "choices": [
+        {
+          "id": "look_watchman",
+          "text": "見張りのハルが見る 〔蓋然 45%〕",
+          "target": "s4_look_watchman",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "watchman",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_watchman",
+              "eventName": "見張りのハルの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "look_broker",
+          "text": "仲買のユキが見る 〔蓋然 38%〕",
+          "target": "s5_look_broker",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_broker",
+              "eventName": "仲買のユキの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "look_apprentice",
+          "text": "見習いのソウが見る 〔蓋然 18%〕",
+          "target": "s6_look_apprentice",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "apprentice",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 5.5
+              },
+              "eventId": "notice_apprentice",
+              "eventName": "見習いのソウの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s2_look_watchman": {
+      "id": "s2_look_watchman",
+      "text": "見張りのハルは[harbor_bell]を見る。鳴った回数は[notice_watchman.expected_value]のはずだと思っていた。実際は[notice_watchman.actual_value]。見張りのハルは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 18%〕",
+          "target": "s19_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s3_look_broker": {
+      "id": "s3_look_broker",
+      "text": "仲買のユキは[harbor_bell]を見る。鳴った回数は[notice_broker.expected_value]のはずだと思っていた。実際は[notice_broker.actual_value]。仲買のユキは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜仲買のユキ",
+      "choices": [
+        {
+          "id": "look_watchman",
+          "text": "見張りのハルが見る 〔蓋然 23%〕",
+          "target": "s20_look_watchman",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "watchman",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_watchman",
+              "eventName": "見張りのハルの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s4_look_watchman": {
+      "id": "s4_look_watchman",
+      "text": "見張りのハルは[harbor_bell]を見る。鳴った回数は[notice_watchman.expected_value]のはずだと思っていた。実際は[notice_watchman.actual_value]。見張りのハルは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "ask_mishear_apprentice_watchman",
+          "text": "見習いのソウが見張りのハルに尋ねる（聞き違い） 〔蓋然 6%〕",
+          "target": "s7_ask_apprentice_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "ask_apprentice_watchman_mishear",
+              "name": "見習いのソウが見張りのハルに尋ねた",
+              "properties": {
+                "asker": {
+                  "defaultValue": "apprentice"
+                },
+                "answerer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 21%〕",
+          "target": "s8_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "look_broker",
+          "text": "仲買のユキが見る 〔蓋然 17%〕",
+          "target": "s9_look_broker",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_broker",
+              "eventName": "仲買のユキの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s5_look_broker": {
+      "id": "s5_look_broker",
+      "text": "仲買のユキは[harbor_bell]を見る。鳴った回数は[notice_broker.expected_value]のはずだと思っていた。実際は[notice_broker.actual_value]。仲買のユキは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜仲買のユキ",
+      "choices": [
+        {
+          "id": "look_watchman",
+          "text": "見張りのハルが見る 〔蓋然 27%〕",
+          "target": "s21_look_watchman",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "watchman",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_watchman",
+              "eventName": "見張りのハルの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s6_look_apprentice": {
+      "id": "s6_look_apprentice",
+      "text": "見習いのソウは[harbor_bell]を見る。鳴った回数は5.5のはずだと思っていて、実際の[harbor_bell.ring_count]はその見込みの幅に収まる。見習いのソウは何も気に留めない。",
+      "speaker": "霧鐘の桟橋（仮）｜見習いのソウ",
+      "choices": [
+        {
+          "id": "look_watchman",
+          "text": "見張りのハルが見る 〔蓋然 55%〕",
+          "target": "s22_look_watchman",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "watchman",
+              "entity": "harbor_bell",
+              "domain": "harbor",
+              "expectations": {
+                "ring_count": 4
+              },
+              "eventId": "notice_watchman",
+              "eventName": "見張りのハルの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s7_ask_apprentice_watchman": {
+      "id": "s7_ask_apprentice_watchman",
+      "text": "見習いのソウは見張りのハルに[harbor_bell]のどこが気になるのか尋ねるが、見張りのハルの説明の数値を聞き違える。",
+      "speaker": "霧鐘の桟橋（仮）｜見習いのソウ",
+      "choices": [
+        {
+          "id": "lie_watchman_broker",
+          "text": "見張りのハルが仲買のユキにごまかして話す 〔蓋然 4%〕",
+          "target": "s10_lie_watchman_broker",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "lie_watchman_broker",
+              "name": "見張りのハルが仲買のユキに嘘をついた",
+              "properties": {
+                "speaker": {
+                  "defaultValue": "watchman"
+                },
+                "listener": {
+                  "defaultValue": "broker"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "lie_mode": {
+                  "defaultValue": "conceal"
+                },
+                "severity": {
+                  "defaultValue": 100
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "look_apprentice",
+          "text": "見習いのソウが見る 〔蓋然 29%〕",
+          "target": "s11_look_apprentice",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "apprentice",
+              "entity": "harbor_bell",
+              "domain": "harbor+watchman_mishear",
+              "expectations": {
+                "ring_count": 3.8584
+              },
+              "eventId": "notice_apprentice_heard_watchman_mishear",
+              "eventName": "見習いのソウの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 19%〕",
+          "target": "s12_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s8_verify_watchman": {
+      "id": "s8_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s9_look_broker": {
+      "id": "s9_look_broker",
+      "text": "仲買のユキは[harbor_bell]を見る。鳴った回数は[notice_broker.expected_value]のはずだと思っていた。実際は[notice_broker.actual_value]。仲買のユキは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜仲買のユキ",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 17%〕",
+          "target": "s23_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s10_lie_watchman_broker": {
+      "id": "s10_lie_watchman_broker",
+      "text": "見張りのハルは仲買のユキに、[harbor_bell]の鳴った回数について事実と違う説明をする。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "look_broker",
+          "text": "仲買のユキが見る 〔蓋然 32%〕",
+          "target": "s13_look_broker",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker",
+              "entity": "harbor_bell",
+              "domain": "harbor+watchman_lie",
+              "expectations": {
+                "ring_count": 5.090909
+              },
+              "eventId": "notice_broker_heard_watchman_lie",
+              "eventName": "仲買のユキの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "look_apprentice",
+          "text": "見習いのソウが見る 〔蓋然 25%〕",
+          "target": "s14_look_apprentice",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "apprentice",
+              "entity": "harbor_bell",
+              "domain": "harbor+watchman_mishear",
+              "expectations": {
+                "ring_count": 3.8584
+              },
+              "eventId": "notice_apprentice_heard_watchman_mishear",
+              "eventName": "見習いのソウの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 17%〕",
+          "target": "s15_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s11_look_apprentice": {
+      "id": "s11_look_apprentice",
+      "text": "見習いのソウは[harbor_bell]を見る。鳴った回数は[notice_apprentice_heard_watchman_mishear.expected_value]のはずだと思っていた。実際は[notice_apprentice_heard_watchman_mishear.actual_value]。見習いのソウは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見習いのソウ",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 18%〕",
+          "target": "s24_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s12_verify_watchman": {
+      "id": "s12_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s13_look_broker": {
+      "id": "s13_look_broker",
+      "text": "仲買のユキは[harbor_bell]を見る。鳴った回数は[notice_broker_heard_watchman_lie.expected_value]のはずだと思っていた。実際は[notice_broker_heard_watchman_lie.actual_value]。仲買のユキは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜仲買のユキ",
+      "choices": [
+        {
+          "id": "look_apprentice",
+          "text": "見習いのソウが見る 〔蓋然 29%〕",
+          "target": "s16_look_apprentice",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "apprentice",
+              "entity": "harbor_bell",
+              "domain": "harbor+watchman_mishear",
+              "expectations": {
+                "ring_count": 3.8584
+              },
+              "eventId": "notice_apprentice_heard_watchman_mishear",
+              "eventName": "見習いのソウの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        },
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 19%〕",
+          "target": "s17_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s14_look_apprentice": {
+      "id": "s14_look_apprentice",
+      "text": "見習いのソウは[harbor_bell]を見る。鳴った回数は[notice_apprentice_heard_watchman_mishear.expected_value]のはずだと思っていた。実際は[notice_apprentice_heard_watchman_mishear.actual_value]。見習いのソウは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見習いのソウ",
+      "choices": [
+        {
+          "id": "look_broker",
+          "text": "仲買のユキが見る 〔蓋然 30%〕",
+          "target": "s25_look_broker",
+          "effects": [
+            {
+              "type": "perceiveEntity",
+              "character": "broker",
+              "entity": "harbor_bell",
+              "domain": "harbor+watchman_lie",
+              "expectations": {
+                "ring_count": 5.090909
+              },
+              "eventId": "notice_broker_heard_watchman_lie",
+              "eventName": "仲買のユキの違和感",
+              "onlyIfNoticed": true
+            }
+          ]
+        }
+      ]
+    },
+    "s15_verify_watchman": {
+      "id": "s15_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s16_look_apprentice": {
+      "id": "s16_look_apprentice",
+      "text": "見習いのソウは[harbor_bell]を見る。鳴った回数は[notice_apprentice_heard_watchman_mishear.expected_value]のはずだと思っていた。実際は[notice_apprentice_heard_watchman_mishear.actual_value]。見習いのソウは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見習いのソウ",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 20%〕",
+          "target": "s18_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s17_verify_watchman": {
+      "id": "s17_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s18_verify_watchman": {
+      "id": "s18_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s19_verify_watchman": {
+      "id": "s19_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s20_look_watchman": {
+      "id": "s20_look_watchman",
+      "text": "見張りのハルは[harbor_bell]を見る。鳴った回数は[notice_watchman.expected_value]のはずだと思っていた。実際は[notice_watchman.actual_value]。見張りのハルは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 15%〕",
+          "target": "s26_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s21_look_watchman": {
+      "id": "s21_look_watchman",
+      "text": "見張りのハルは[harbor_bell]を見る。鳴った回数は[notice_watchman.expected_value]のはずだと思っていた。実際は[notice_watchman.actual_value]。見張りのハルは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 17%〕",
+          "target": "s23_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s22_look_watchman": {
+      "id": "s22_look_watchman",
+      "text": "見張りのハルは[harbor_bell]を見る。鳴った回数は[notice_watchman.expected_value]のはずだと思っていた。実際は[notice_watchman.actual_value]。見張りのハルは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 23%〕",
+          "target": "s27_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s23_verify_watchman": {
+      "id": "s23_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s24_verify_watchman": {
+      "id": "s24_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s25_look_broker": {
+      "id": "s25_look_broker",
+      "text": "仲買のユキは[harbor_bell]を見る。鳴った回数は[notice_broker_heard_watchman_lie.expected_value]のはずだと思っていた。実際は[notice_broker_heard_watchman_lie.actual_value]。仲買のユキは違和感を覚える。",
+      "speaker": "霧鐘の桟橋（仮）｜仲買のユキ",
+      "choices": [
+        {
+          "id": "verify_watchman",
+          "text": "見張りのハルが確かめる 〔蓋然 20%〕",
+          "target": "s18_verify_watchman",
+          "conditions": [
+            {
+              "type": "hasEvent",
+              "key": "notice_watchman",
+              "value": true
+            }
+          ],
+          "effects": [
+            {
+              "type": "createEvent",
+              "id": "verify_watchman",
+              "name": "見張りのハルが確かめた",
+              "properties": {
+                "observer": {
+                  "defaultValue": "watchman"
+                },
+                "source_entity": {
+                  "defaultValue": "harbor_bell"
+                },
+                "primary_property": {
+                  "defaultValue": "ring_count"
+                },
+                "actual_value": {
+                  "defaultValue": 6
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "s26_verify_watchman": {
+      "id": "s26_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    },
+    "s27_verify_watchman": {
+      "id": "s27_verify_watchman",
+      "text": "見張りのハルは[harbor_bell]の鳴った回数を確かめる。[harbor_bell.ring_count]。見込みの4とは違っていた。\n\n違和感は確かめられ、事実として残った。",
+      "speaker": "霧鐘の桟橋（仮）｜見張りのハル"
+    }
+  }
+}

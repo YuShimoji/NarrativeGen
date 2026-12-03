@@ -98,7 +98,7 @@ flowchart TD
 | 2 | WritingPage 連携の優先度 | **0.2の変換と画面フレームの実装に着手** | 2026-04-03の延期は、2026-11-26の[ゲート再判定](writingpage-io-contract.md#ゲート判定ログ)で見直した |
 | 3 | エクスポート戦略 | **JSON 主軸** | 独自機能が活きるのは JSON + 独自ランタイムのみ。他形式は互換用 |
 | 4 | Stage 1 AI 支援 | **規則と数値による組み立ては認める**（2026-11-22） | LLMによる構想支援は入れていない。2026-03-27の「スコープ外」を改めた |
-| 5 | Pipeline ガイドの形態 | **AUTHORING_GUIDE 拡張** | `docs/AUTHORING_GUIDE.md`は旧Web Tester中心の記述のまま（未更新） |
+| 5 | Pipeline ガイドの形態 | **AUTHORING_GUIDE 拡張** | `docs/AUTHORING_GUIDE.md`を現行 Studio・7 工程・Wave 3B 基準へ全面更新済み（2026-12-04） |
 
 ## 関連仕様
 

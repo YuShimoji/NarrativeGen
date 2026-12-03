@@ -597,4 +597,29 @@ describe('Wave 3B: 4+ scaling and hearsay/lie/mishearing', { timeout: 30_000 }, 
     expect(check.unresolvedRefs).toEqual([])
     expect(check.errors).toEqual([])
   })
+
+  it('C-6: committed harbor-bell-rumor sample generates cleanly, matches committed model, and replays to ending', () => {
+    const premise = readPremise('harbor-bell-rumor')
+    const generated = generateStory(premise)
+    const committed = JSON.parse(fs.readFileSync(path.join(repoRoot, 'models/generated/harbor-bell-rumor.json'), 'utf-8'))
+    expect(generated.derivation.searchMode).toBe('bounded')
+    expect(generated.derivation.warnings).toEqual([])
+    expect(generated.model).toEqual(committed)
+
+    clearSessionCaches()
+    loadModel(structuredClone(generated.model))
+    const check = checkModel(generated.model)
+    expect(check.missingTargets).toEqual([])
+    expect(check.stuck).toEqual([])
+    expect(check.unresolvedRefs).toEqual([])
+    expect(check.errors).toEqual([])
+
+    let session = startSession(generated.model)
+    for (const step of generated.derivation.mainLine) {
+      const choiceId = step.action.key.replace(/[:>]/g, '_')
+      expect(getAvailableChoices(session, generated.model).map((c) => c.id)).toContain(choiceId)
+      session = applyChoice(session, generated.model, choiceId)
+    }
+    expect(getAvailableChoices(session, generated.model)).toEqual([])
+  })
 })

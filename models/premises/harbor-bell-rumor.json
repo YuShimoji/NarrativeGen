@@ -1,0 +1,145 @@
+{
+  "title": "港鐘の噂（見本・仮）",
+  "entities": {
+    "harbor_bell": {
+      "id": "harbor_bell",
+      "name": "港の霧鐘",
+      "properties": {
+        "ring_count": {
+          "key": "ring_count",
+          "type": "number",
+          "defaultValue": 6
+        }
+      }
+    }
+  },
+  "characters": {
+    "watchman": {
+      "id": "watchman",
+      "name": "見張りのハル",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.9,
+          "tolerance": 0.1
+        }
+      ]
+    },
+    "broker": {
+      "id": "broker",
+      "name": "仲買のユキ",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.75,
+          "tolerance": 0.15
+        }
+      ]
+    },
+    "pilot": {
+      "id": "pilot",
+      "name": "水先案内のレン",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.6,
+          "tolerance": 0.2
+        }
+      ]
+    },
+    "apprentice": {
+      "id": "apprentice",
+      "name": "見習いのソウ",
+      "knowledgeProfiles": [
+        {
+          "domain": "harbor",
+          "accuracy": 0.35,
+          "tolerance": 0.25
+        }
+      ]
+    }
+  },
+  "beliefs": [
+    {
+      "character": "watchman",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 4
+      }
+    },
+    {
+      "character": "broker",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 4
+      }
+    },
+    {
+      "character": "pilot",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 6
+      }
+    },
+    {
+      "character": "apprentice",
+      "entity": "harbor_bell",
+      "domain": "harbor",
+      "expectations": {
+        "ring_count": 5.5
+      }
+    }
+  ],
+  "scene": {
+    "present": [
+      "watchman",
+      "broker",
+      "pilot",
+      "apprentice"
+    ],
+    "focus": "harbor_bell"
+  },
+  "intent": {
+    "include": [
+      "lied",
+      "misheard"
+    ]
+  },
+  "communication": {
+    "hearsay": {
+      "enabled": true,
+      "decay": 0.5,
+      "maxHops": 2
+    },
+    "lies": {
+      "enabled": true,
+      "defaultMode": "conceal",
+      "defaultTendency": 0.4,
+      "rules": [
+        {
+          "character": "broker",
+          "mode": "conceal",
+          "tendency": 0.65
+        }
+      ]
+    },
+    "mishearing": {
+      "enabled": true,
+      "rate": 0.6,
+      "shiftFactor": 0.3
+    }
+  },
+  "wording": {
+    "inquiry": {
+      "region": "灰渡りの港（仮）",
+      "place": "霧鐘の桟橋（仮）",
+      "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+    },
+    "propertyNames": {
+      "ring_count": "鳴った回数"
+    }
+  }
+}

@@ -1,0 +1,466 @@
+{
+  "format": "narrativegen-screen-route",
+  "version": 1,
+  "model": "models/generated/harbor-bell-rumor.json",
+  "path": [
+    "look_pilot",
+    "look_watchman",
+    "ask_mishear_apprentice_watchman",
+    "lie_watchman_broker",
+    "look_broker",
+    "look_apprentice",
+    "verify_watchman"
+  ],
+  "frames": [
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 0,
+      "nodeId": "start",
+      "choiceId": null,
+      "choiceText": null,
+      "notes": [],
+      "newNote": false,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "港の霧鐘",
+      "paragraphs": [
+        [
+          {
+            "text": "港の霧鐘がある。見張りのハル、仲買のユキ、水先案内のレン、見習いのソウがいる。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "look_pilot",
+              "text": "水先案内のレンが見る",
+              "visited": false
+            },
+            {
+              "id": "look_watchman",
+              "text": "見張りのハルが見る",
+              "visited": false
+            },
+            {
+              "id": "look_broker",
+              "text": "仲買のユキが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 1,
+      "nodeId": "s1_look_pilot",
+      "choiceId": "look_pilot",
+      "choiceText": "水先案内のレンが見る",
+      "notes": [],
+      "newNote": false,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "水先案内のレン",
+      "paragraphs": [
+        [
+          {
+            "text": "水先案内のレンは港の霧鐘を見る。鳴った回数は6のはずだと思っていて、実際の6はその見込みの幅に収まる。水先案内のレンは何も気に留めない。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "look_watchman",
+              "text": "見張りのハルが見る",
+              "visited": false
+            },
+            {
+              "id": "look_broker",
+              "text": "仲買のユキが見る",
+              "visited": false
+            },
+            {
+              "id": "look_apprentice",
+              "text": "見習いのソウが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 2,
+      "nodeId": "s4_look_watchman",
+      "choiceId": "look_watchman",
+      "choiceText": "見張りのハルが見る",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "見張りのハル",
+      "paragraphs": [
+        [
+          {
+            "text": "見張りのハルは港の霧鐘を見る。鳴った回数は4のはずだと思っていた。実際は6。見張りのハルは違和感を覚える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "ask_mishear_apprentice_watchman",
+              "text": "見習いのソウが見張りのハルに尋ねる（聞き違い）",
+              "visited": false
+            },
+            {
+              "id": "verify_watchman",
+              "text": "見張りのハルが確かめる",
+              "visited": false
+            },
+            {
+              "id": "look_broker",
+              "text": "仲買のユキが見る",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 3,
+      "nodeId": "s7_ask_apprentice_watchman",
+      "choiceId": "ask_mishear_apprentice_watchman",
+      "choiceText": "見習いのソウが見張りのハルに尋ねる（聞き違い）",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウが見張りのハルに尋ねた"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "見習いのソウ",
+      "paragraphs": [
+        [
+          {
+            "text": "見習いのソウは見張りのハルに港の霧鐘のどこが気になるのか尋ねるが、見張りのハルの説明の数値を聞き違える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "lie_watchman_broker",
+              "text": "見張りのハルが仲買のユキにごまかして話す",
+              "visited": false
+            },
+            {
+              "id": "look_apprentice",
+              "text": "見習いのソウが見る",
+              "visited": false
+            },
+            {
+              "id": "verify_watchman",
+              "text": "見張りのハルが確かめる",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 4,
+      "nodeId": "s10_lie_watchman_broker",
+      "choiceId": "lie_watchman_broker",
+      "choiceText": "見張りのハルが仲買のユキにごまかして話す",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウが見張りのハルに尋ねた"
+        },
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルが仲買のユキに嘘をついた"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "見張りのハル",
+      "paragraphs": [
+        [
+          {
+            "text": "見張りのハルは仲買のユキに、港の霧鐘の鳴った回数について事実と違う説明をする。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "look_broker",
+              "text": "仲買のユキが見る",
+              "visited": false
+            },
+            {
+              "id": "look_apprentice",
+              "text": "見習いのソウが見る",
+              "visited": false
+            },
+            {
+              "id": "verify_watchman",
+              "text": "見張りのハルが確かめる",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 5,
+      "nodeId": "s13_look_broker",
+      "choiceId": "look_broker",
+      "choiceText": "仲買のユキが見る",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウが見張りのハルに尋ねた"
+        },
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルが仲買のユキに嘘をついた"
+        },
+        {
+          "source": "仲買のユキ",
+          "text": "仲買のユキの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "仲買のユキ",
+      "paragraphs": [
+        [
+          {
+            "text": "仲買のユキは港の霧鐘を見る。鳴った回数は5.090909のはずだと思っていた。実際は6。仲買のユキは違和感を覚える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "look_apprentice",
+              "text": "見習いのソウが見る",
+              "visited": false
+            },
+            {
+              "id": "verify_watchman",
+              "text": "見張りのハルが確かめる",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 6,
+      "nodeId": "s16_look_apprentice",
+      "choiceId": "look_apprentice",
+      "choiceText": "見習いのソウが見る",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウが見張りのハルに尋ねた"
+        },
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルが仲買のユキに嘘をついた"
+        },
+        {
+          "source": "仲買のユキ",
+          "text": "仲買のユキの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウの違和感"
+        }
+      ],
+      "newNote": true,
+      "ending": false,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "見習いのソウ",
+      "paragraphs": [
+        [
+          {
+            "text": "見習いのソウは港の霧鐘を見る。鳴った回数は3.8584のはずだと思っていた。実際は6。見習いのソウは違和感を覚える。"
+          }
+        ]
+      ],
+      "choiceGroups": [
+        {
+          "role": "topic",
+          "label": "話題",
+          "choices": [
+            {
+              "id": "verify_watchman",
+              "text": "見張りのハルが確かめる",
+              "visited": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "format": "narrativegen-screen-frame",
+      "version": 1,
+      "layout": "inquiry",
+      "step": 7,
+      "nodeId": "s18_verify_watchman",
+      "choiceId": "verify_watchman",
+      "choiceText": "見張りのハルが確かめる",
+      "notes": [
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウが見張りのハルに尋ねた"
+        },
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルが仲買のユキに嘘をついた"
+        },
+        {
+          "source": "仲買のユキ",
+          "text": "仲買のユキの違和感"
+        },
+        {
+          "source": "見習いのソウ",
+          "text": "見習いのソウの違和感"
+        },
+        {
+          "source": "見張りのハル",
+          "text": "見張りのハルが確かめた"
+        }
+      ],
+      "newNote": true,
+      "ending": true,
+      "header": {
+        "region": "灰渡りの港（仮）",
+        "title": "港鐘の噂（見本・仮）",
+        "goal": "霧鐘の鳴った回数が食い違っている。4人の見方と噂・ごまかし・聞き違いをたどり、鐘を確かめるか見送るかを見極める。（見本・仮）"
+      },
+      "place": "霧鐘の桟橋（仮）",
+      "speaker": "見張りのハル",
+      "paragraphs": [
+        [
+          {
+            "text": "見張りのハルは港の霧鐘の鳴った回数を確かめる。6。見込みの4とは違っていた。"
+          }
+        ],
+        [
+          {
+            "text": "違和感は確かめられ、事実として残った。"
+          }
+        ]
+      ],
+      "choiceGroups": []
+    }
+  ]
+}

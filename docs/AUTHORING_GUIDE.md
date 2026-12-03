@@ -1,913 +1,231 @@
-# NarrativeGen Authoring Guide
+# NarrativeGen Authoring Guide（現行 Studio・7 工程ガイド）
 
-**対象**: NarrativeGen で物語を作りたい人
-**前提**: プログラミング経験不要。Web ブラウザが使えれば OK
-**所要時間**: 30-45 分 (Stage 2 チュートリアル部分)
-**対応モデル**: `models/examples/writer_tutorial.json`
+**対象**: NarrativeGen で物語を設計・編集・検証したい制作者（1 人運用対応）
+**主画面**: NarrativeGen Studio（`npm run dev:studio` → `http://127.0.0.1:5185/`）
+**前提入力画面**: Studio「ファイル → 前提入力を開く…」または `http://127.0.0.1:5185/premise-draft.html`
+**作業の全体正本**: [制作ワークフロー（SP-PIPE-001）](specs/pipeline-workflow.md) / [Studio 仕様（SP-STUDIO-001）](specs/studio-rebuild.md) / [前提から物語を組む（SP-PREMISE-001）](specs/premise-driven-story.md)
+
+> [!NOTE]
+> 旧画面 `apps/web-tester`（Story / NodeGraph / Reference タブや Validation Panel 等）および旧式の互換エクスポータ（Yarn / Ink / Twine / CSV の GUI 出力）は 2026-12-02 に退役・削除され、Git 履歴に保管されています。現在の制作・検証・保存・WritingPage 往復はすべて **Studio** で行います。
 
 ---
 
-## Pipeline 全体像
+## 全体像（7 工程と役割分担）
 
-NarrativeGen での物語制作は5つのステージで進む。
+NarrativeGen の制作は次の 7 工程で進み、工程 5（「その場で編集」）から工程 3（「判断を見る」）への反復が日常作業の中心になります。
 
 ```text
-[Stage 1]       [Stage 2]        [Stage 3]       [Stage 4]        [Stage 5]
- 構想・設計  →  コンテンツ制作  →  検証・調整  →  エクスポート  →  ランタイム統合
- (Design)      (Author)          (Validate)      (Export)         (Integrate)
+1 前提を置く ──→ 2a 前提から組む（生成器＋導出の記録） ──┐
+                 2b 手で組む（Studio その場で編集）  ──┼─→ 3 判断を見る（Studio 実行）
+                                                           │
+  ┌────────────────────────────────────────────────────────┘
+  ▼
+4 全体を点検する（Studio 点検）──→ 5 直す・文章を書く（Studio その場で編集）
+  │                                  │
+  └─ 前提がずれていれば 1 へ戻る       └─→ 6 保存して守る ──→ 7 出す・つなぐ（WritingPage / Unity SDK）
 ```
 
-- **Stage 1**: ツールの外でストーリーの骨格を設計する
-- **Stage 2**: Web Tester でノード・選択肢・条件・効果を作り込む (このガイドの主要部分)
-- **Stage 3**: バリデーションツールと推論エンジンで品質を検証し、プレイテストする
-- **Stage 4**: JSON / CSV / Yarn / Ink / Twine にエクスポートする
-- **Stage 5**: Unity や他のランタイムにモデルを統合する
-
-通常は1人で全ステージを担当する。「ライター」「テクニカルデザイナー」「インテグレーター」は帽子の切替として理解すればよい。
-
----
-
-## Stage 1: 構想・設計 (Design)
-
-Web Tester を開く前に、ストーリーの骨格を決めておくと制作がスムーズに進む。この段階は完全に手作業であり、ツールは任意で使う。
-
-### 何を決めるか
-
-1. **ストーリー構造 (ビート表)**: 物語の主要な場面転換を箇条書きにする。各ビートが後のノードになる
-2. **キャラクター**: 登場人物の名前・役割・知識領域を決める。Stage 2 でエンティティやキャラクター知識モデルに反映する
-3. **世界設定**: 場所・アイテム・組織など、物語に登場する「もの」を列挙する。Stage 2 でエンティティとして定義する
-4. **分岐ロジック**: どの選択がどの結末に繋がるかの概略図を描く。フラグ・リソース・変数の候補もここで洗い出す
-5. **テンプレート / 会話パターン**: 条件に応じて自動挿入したい台詞パターンがあれば、ここでメモしておく
-
-### 推奨する準備物
-
-- ビート表 (テキストファイルやホワイトボード)
-- キャラクター表 (名前、関連する知識領域、主な行動)
-- エンティティ候補リスト (名前、プロパティ候補)
-- 分岐概略図 (手描きでもよい。Web Tester の NodeGraph タブで後から可視化できる)
-
-### チェックリスト: Stage 2 に進む前に
-
-- [ ] 主要な場面 (ノード) の名前と順序が決まっている
-- [ ] 主要な分岐と条件の概要が決まっている
-- [ ] 登場人物とアイテムの候補リストがある
-- [ ] エンディング (到達目標) が少なくとも1つ定義されている
-
-準備ができたら Stage 2 に進む。
+| 主体 | 決めること | 決めないこと |
+|---|---|---|
+| 人（作者） | 物・人物・思い込み・場・意図の中身、作品に採る文章と表現、採否の判断 | — |
+| エンジン（必然） | 知識と実際値の差からの違和感判定、出来事、Dynamic Text 展開、選択肢の開閉、全体点検 | 何を物語にするか |
+| 生成器（蓋然） | 前提から起こりうる展開と割合、意図に合う主線、骨子文の骨格 | 作品として採る表現、前提の中身 |
+| AI（作業補助） | システム実装・検査・検証・見本データ用意 | 作品として採る文章・表現の採否 |
 
 ---
 
-## 目次 (Stage 2: コンテンツ制作)
+## 現行サンプルと Studio の起動
 
-以下のセクション 1-14 は Stage 2 (コンテンツ制作) の詳細チュートリアルである。
-
-1. [Web Tester を起動する](#1-web-tester-を起動する)
-2. [最初のノードと選択肢](#2-最初のノードと選択肢)
-3. [フラグで記憶する](#3-フラグで記憶する)
-4. [リソースで数値を管理する](#4-リソースで数値を管理する)
-5. [変数でテキストを記録する](#5-変数でテキストを記録する)
-6. [エンティティで世界を定義する](#6-エンティティで世界を定義する)
-7. [アイテムを拾って使う](#7-アイテムを拾って使う)
-8. [Dynamic Text で動的な文章を作る](#8-dynamic-text-で動的な文章を作る)
-9. [複合条件で複雑な分岐を作る](#9-複合条件で複雑な分岐を作る)
-10. [イベントで物語中に事実を生成する](#10-イベントで物語中に事実を生成する)
-11. [テンプレートで動的な会話を追加する](#11-テンプレートで動的な会話を追加する)
-12. [キャラクター知識モデルを定義する](#12-キャラクター知識モデルを定義する)
-13. [言い換え辞書でテキストに変化をつける](#13-言い換え辞書でテキストに変化をつける)
-14. [完成モデルの確認](#14-完成モデルの確認)
-
-Stage 2 完了後:
-- [Stage 3: 検証・調整](#stage-3-検証調整-validate)
-- [Stage 4: エクスポート](#stage-4-エクスポート-export)
-- [Stage 5: ランタイム統合](#stage-5-ランタイム統合-integrate)
-
----
-
-## 1. Web Tester を起動する
-
-```bash
+```powershell
 cd NarrativeGen
-npm run dev
-# → http://localhost:5173/ をブラウザで開く
+npm run dev:studio
+# http://127.0.0.1:5185/ をブラウザで開く
 ```
 
-起動すると Web Tester のメイン画面が表示される。
+Studio 上部のツールバーには常時 3 つの操作（「物語」選択・「最初から」・「実行 / 点検」切替）があり、編集中の変更がある場合のみ「未保存の変更 n か所・保存」が表示されます。
 
-**画面構成:**
-- **上部ツールバー**: モデル選択、実行、編集、保存、エクスポート
-- **Story タブ**: 物語をプレイする画面
-- **NodeGraph タブ**: ノードの繋がりをグラフで確認
-- **Reference タブ**: リファレンス情報
+**「現行サンプル」棚に並ぶ代表モデル**:
 
-**最初にやること:**
-1. ツールバーのモデル選択ドロップダウンから `writer_tutorial` を選択
-2. 「実行」ボタンをクリック
-3. Story タブで物語が始まる
+| モデル名 | 確認できる内容 | 出所 |
+|---|---|---|
+| `blue-selvedge`（藍布の耳） | 聞き込み形式（`表示形式: 聞き込み`）・話題リンク・旅の手帳・SP-SCREEN-001 基準経路 | `models/examples/` |
+| `ebb-stair`（潮待ちの石段） | 時刻条件を含む聞き込み進行 | `models/examples/` |
+| `brass-weight`（六目の分銅） | 2 人の見込みと許容幅からの単一場前提生成 | `models/generated/` |
+| `sandstone-expedition`（砂岩の峡谷） | 多段 `stages`・環境 `environment`・語彙スロット `{@slot}` | `models/generated/` |
+| `canyon-traverse-survey`（峡谷踏査） | 複数段 `stages`・段階別アーキタイプ（`hazard` / `exchange` / `inquiry` 等） | `models/generated/` |
+| `harbor-bell-rumor`（港鐘の噂・見本・仮） | 4 人以上近似探索（`bounded`）＋ `communication`（又聞き・嘘・聞き違い） | `models/generated/` |
+
+以前のチュートリアルや検証用サンプル 25 作（`writer_tutorial`、`originality-spine-probe` 等）は「レガシーを開く…」から開けます（URL パラメータ `?story=<ファイル名>` での直接指定にも対応）。
 
 ---
 
-## 2. 最初のノードと選択肢
+## 工程 1: 前提を置く
 
-NarrativeGen の物語は **ノード** と **選択肢** で構成される。
+「世界（物と性質）と人物（知識の分野・正確さ・許容幅・見込み）を一度定義する」工程です。
 
-### ノード (Node)
+### 画面から作る（`premise-draft.html`）
 
-ノードは物語の1場面。以下の要素を持つ。
+Studio の物語選択メニュー「ファイル → 前提入力を開く…」から `premise-draft.html` を開けます。
 
-| 要素 | 説明 | 例 |
-|------|------|-----|
-| `id` | 一意の識別子 | `"apartment"` |
-| `text` | 場面の説明文 | `"You wake up to find a letter..."` |
-| `choices` | 選択肢の配列 | 下記参照 |
+1. 「自分の前提を作る」を押す（見本と比較するだけなら初期の見本欄を書き換えます）。
+2. **場の物**: 物語の名前（任意）・物の名前・性質の名前・実際の値を入力します。
+3. **人物の知識**: 「＋ 人物を追加」で人物を増やし、知識の分野（`domain`）・正確さ（`accuracy`: 0〜1）・許容幅（`tolerance`: 見込み値に対する割合、例 `0.05` = 5%）・見込みの値を入力します。
+4. **任意の折りたたみ欄**:
+   - **作者の意図（任意）**: 含めたい出来事ビート（`noticed`, `heard`, `relayed`, `lied`, `misheard`, `realized`, `dissolved` 等）と望む結末（`verified`, `faded`, `nothing`）を指定できます。
+   - **多段の場・環境・言い換え辞書（任意）**: 環境名・性質キー/値（`world_env`）・語彙スロット（`paraphraseLexicon`）・第 2 段階対象と各人物の第 2 段階見込み・段階ごとのアーキタイプ（`anomaly`, `hazard`, `exchange`, `inquiry`）・進行条件（`continueOn`）を設定できます。
+   - **伝達・力学（任意：又聞き・嘘・聞き違い）**: `hearsay`（減衰率 `decay`・最大ホップ数 `maxHops`）、`lies`（既定の嘘モード `none` / `conceal` / `exaggerate`・傾向 `defaultTendency`）、`mishearing`（聞き違い率 `rate`・ズレ幅 `shiftFactor`）を設定できます。
+5. **前提 JSON の保存・再読込**: 「前提を保存」で単一場/多段・伝達力学を含む前提 JSON をファイル保存し、「前提を開く」で再読込できます。
 
-### 選択肢 (Choice)
+### ファイルで細かく定義する（`models/premises/*.json`）
 
-| 要素 | 説明 | 例 |
-|------|------|-----|
-| `id` | 選択肢ID | `"pick_up_letter"` |
-| `text` | 表示テキスト | `"Pick up the letter"` |
-| `target` | 遷移先ノードID | `"examine_letter"` |
-| `conditions` | 表示条件 (任意) | 後述 |
-| `effects` | 選択時の効果 (任意) | 後述 |
-
-### writer_tutorial.json での例
-
-最初のノード `apartment`:
-
-```json
-{
-  "id": "apartment",
-  "text": "You wake up to find a letter slipped under your apartment door.",
-  "choices": [
-    {
-      "id": "pick_up_letter",
-      "text": "Pick up the letter",
-      "target": "examine_letter"
-    },
-    {
-      "id": "ignore_letter",
-      "text": "Ignore it and go to work",
-      "target": "work_regret"
-    }
-  ]
-}
-```
-
-**ポイント**: `target` には遷移先のノード `id` を指定する。存在しないIDを指定するとバリデーションエラーになる。
-
-### GUI での操作
-
-1. 「編集」ボタンをクリックして編集モードに入る
-2. ノードリストからノードを選択
-3. テキスト欄を編集
-4. 選択肢の「+」ボタンで新しい選択肢を追加
-5. `target` ドロップダウンで遷移先を選択
+人物別の嘘ルール `communication.lies.rules[]` や場面ごとの細かい `wording.patterns`・`conversationTemplates` を使う場合は、[SP-PREMISE-001](specs/premise-driven-story.md) の形に沿って `models/premises/<名前>.json` に記述します。
 
 ---
 
-## 3. フラグで記憶する
+## 工程 2: 組む（2a 前提から組む / 2b 手で組む）
 
-**フラグ** は true/false の記憶。「この出来事は起きたか?」を記録する。
+### 2a. 前提から組む（生成器＋導出の記録）
 
-### 定義
+- **Studio から試算して開く**: `premise-draft.html` で「試算する」を押すと、初期知覚・結末割合・初手蓋然が表示され、「この物語を開く」で Studio 本体にその試算結果を直接開けます（ポップアップ制限時は同タブへ切り替わります）。
+- **CLI から生成して現行サンプルへ載せる**:
 
-モデルの `flags` で初期値を宣言する:
-
-```json
-"flags": {
-  "found_letter": false,
-  "talked_to_manager": false,
-  "examined_envelope": false
-}
+```powershell
+npm run generate:story -- models/premises/<名前>.json
 ```
 
-### 設定 (Effect)
+`models/generated/<名前>.json` にモデルと導出の記録が書き出され、Studio の「現行サンプル」棚へ自動的に加わります。
 
-選択肢の `effects` でフラグを変更する:
+**探索モードの自動切替**:
+- **3 人以下かつ状態数上限内**: `searchMode: 'exact'`（厳密 DP 探索。従来前提の生成結果とバイト単位で一致）。
+- **4 人以上または上限超過時**: `searchMode: 'bounded'`（ビーム探索＋加重ロールアウトによる決定論的な近似探索。4〜8 人規模でも短時間で完走し、画面上に「近似（ビーム探索＋加重ロールアウト）」と表示されます）。
 
-```json
-"effects": [
-  { "type": "setFlag", "key": "found_letter", "value": true }
-]
-```
+### 2b. 手で組む・写して育てる
 
-### 条件 (Condition)
-
-フラグの値に応じて選択肢の表示/非表示を制御する:
-
-```json
-"conditions": [
-  { "type": "flag", "key": "found_letter", "value": true }
-]
-```
-
-### writer_tutorial.json での例
-
-手紙を拾うと `found_letter` が true になる。以降のノードで「手紙を持っている」前提の選択肢が出現する。
+- **既存モデルを直接編集する**: `models/examples/*.json` の物語は Studio の「この場面を編集」から場面・選択肢・条件・効果を組めます。
+- **生成物を手で育てる場合**: `models/generated/` は前提からの再生成対象であるため、生成後の物語を手で直して育てる場合は Studio の **「写して育てる」** を使って `models/examples/` へ複製してから編集します（[SP-PREMISE-001 4.2 節](specs/premise-driven-story.md)）。
 
 ---
 
-## 4. リソースで数値を管理する
+## 工程 3: 判断を見る（Studio 実行画面）
 
-**リソース** は数値の記録。手がかりの数、信頼度など。
+Studio の「実行」タブでは、左列に本文・選択肢、右列に **「この場面でエンジンが判断したこと」** が同期表示されます。画面には生の JSON を出しません。
 
-### 定義
-
-```json
-"resources": {
-  "clues": 0,
-  "trust": 50
-}
-```
-
-### 増減 (Effect)
-
-```json
-{ "type": "addResource", "key": "clues", "delta": 1 }
-{ "type": "addResource", "key": "trust", "delta": -20 }
-```
-
-`delta` が正なら増加、負なら減少。
-
-### 条件
-
-```json
-{ "type": "resource", "key": "clues", "op": ">=", "value": 4 }
-```
-
-比較演算子: `>=`, `<=`, `>`, `<`, `==`
-
-### writer_tutorial.json での例
-
-- 丁寧に聞くと `trust +10`、強引に追及すると `trust -20`
-- 手がかりが4つ以上たまると Room 404 の書類を読める (`clues >= 4`)
+- **左列（本文と道筋）**:
+  - 生成テキストには種別ごとの色が付きます（物の性質 / 状態 / 出来事 / 言い換え語彙 / 差し込み文）。語を押すと出所が表示されます。
+  - 閉じた選択肢も「開く条件」の理由付きで確認できます。
+  - 下部の道筋をクリックすると過去の手へ巻き戻して見比べられます。
+- **右列（判断の記録）**:
+  - **知覚**: 知識領域・予想値・許容範囲・実際値・ずれ・違和感の有無と出来事生成。
+  - **状態の変化**: フラグ・変数・リソース・所持品・出来事の更新前後。
+  - **本文の組み立て**: 差し込み候補 `conversationTemplates` の照合結果と選ばれなかった理由。
+  - **蓋然**: 前提から組んだ物語（未改変時）では、各選択肢の重み計算式・参照量・全体の結末割合（近似時はその旨を明記）を確認できます。
+- **聞き込み形式（`variables.表示形式 == "聞き込み"`）**:
+  - 専用の会話窓表示になり、話者名「場所｜名前」・話題ハイライト・済マーク・旅の手帳（出来事一覧）・依頼完了を確認したうえで「Studioで道筋・判断を見る」で詳細列へ切り替えられます。
 
 ---
 
-## 5. 変数でテキストを記録する
+## 工程 4: 全体を点検する（Studio 点検画面）
 
-**変数** は文字列や数値を自由に保存する。
+右上の「点検」タブを開くと、`checkModel` が開いているすべての選択肢を幅優先で探索した結果を一覧表示します。
 
-### 定義
-
-```json
-"variables": {
-  "suspect_name": "unknown",
-  "letter_content": ""
-}
-```
-
-### 設定 (Effect)
-
-```json
-{ "type": "setVariable", "key": "suspect_name", "value": "Dr. Hayashi" }
-```
-
-### 数値演算 (Effect)
-
-```json
-{ "type": "modifyVariable", "key": "score", "op": "+", "value": 10 }
-```
-
-演算子: `+`, `-`, `*`, `/`
-
-### 条件
-
-```json
-{ "type": "variable", "key": "suspect_name", "op": "==", "value": "Dr. Hayashi" }
-```
-
-比較演算子: `==`, `!=`, `contains`, `!contains`, `>=`, `<=`, `>`, `<`
-
-### writer_tutorial.json での例
-
-管理人から情報を得ると `suspect_name` が `"Dr. Hayashi"` に変わり、以降のテキストに名前が反映される。
+- 確認項目: 結末の種類と数、行き止まり（`stuck`）、一度も開かない選択肢（`neverOpened`）、作られない出来事（`impossibleEvents`）、解決できない参照（`unresolvedRefs`）、存在しない行き先（`missingTargets`）、どこからもつながらない場面（`unlinkedNodes`）、実行時エラー。
+- 数値が増え続ける物語では探索上限（既定 2000 状態）で打ち切られ、画面に「上限で打ち切り」が明示されます（単純な加減算のみの数値変数/リソースは閾値正規化により状態畳み込みが行われます）。
+- 問題のある結末や行き止まりは **「この道筋を再生」** で左列・実行画面へ即座に再現でき、孤立場面は点検画面から直接削除できます。
 
 ---
 
-## 6. エンティティで世界を定義する
+## 工程 5: 直す・文章を書く（Studio「その場で編集」）
 
-**エンティティ** は物語の中の「もの」や「人」を構造的に定義する。名前、説明、プロパティを持つ。
+左列ヘッダーの **「✎ この場面を編集」** を押すと編集欄が開き、変更のたびに現在の道筋が即座に再トレースされて右列とプレビューに反映されます。
 
-### 基本定義
+### 場面・選択肢の編集
 
-```json
-"entities": {
-  "pen": {
-    "id": "pen",
-    "name": "Fountain Pen",
-    "description": "An antique fountain pen with dark blue ink",
-    "cost": 150,
-    "properties": {
-      "ink_color": { "key": "ink_color", "type": "string", "defaultValue": "dark blue" },
-      "brand": { "key": "brand", "type": "string", "defaultValue": "Montblanc" }
-    }
-  }
-}
-```
+- 話者（`speaker`）・本文（Dynamic Text 構文含む）・選択肢文言・行き先ノード（新規場面の同時作成可）・新しい場面 ID の改名・場面削除に対応しています。
+- **条件（Condition）**: `flag`, `resource`, `variable`, `hasItem`, `property`, `hasEvent`, `knowledgeRule`, `timeWindow`（経過手数範囲）, および入れ子可能な `and` / `or` / `not`。
+- **効果（Effect）**: `setFlag`, `addResource`, `setVariable`, `modifyVariable`（`+`/`-`/`*`/`/`）, `addItem`, `removeItem`, `perceiveEntity`（知覚先・分野・予想値・生まれる出来事）, `createEvent`, `goto`。場面入室時の知覚方針（`perceptionPolicies`）も追加・編集できます。
 
-### プロパティの型
+### 人物・物・表現層の編集
 
-| type | 説明 | 例 |
-|------|------|-----|
-| `"string"` | 文字列 | `"dark blue"` |
-| `"number"` | 数値 | `60` (rangeMin/rangeMax で範囲指定可) |
-| `"boolean"` | 真偽値 | `true` |
-
-### 継承 (parentEntity)
-
-共通の性質を親エンティティにまとめ、子が継承できる:
-
-```json
-"evidence_base": {
-  "id": "evidence_base",
-  "name": "Evidence",
-  "properties": {
-    "reliability": { "key": "reliability", "type": "number", "defaultValue": 0 },
-    "category": { "key": "category", "type": "string", "defaultValue": "unknown" }
-  }
-},
-"letter": {
-  "id": "letter",
-  "name": "Mysterious Letter",
-  "parentEntity": "evidence_base",
-  "properties": {
-    "reliability": { "key": "reliability", "type": "number", "defaultValue": 60 },
-    "category": { "key": "category", "type": "string", "defaultValue": "document" },
-    "ink_color": { "key": "ink_color", "type": "string", "defaultValue": "dark blue" }
-  }
-}
-```
-
-`letter` は `evidence_base` の `reliability` と `category` を継承し、独自の `ink_color` を追加している。
-子で同じキーを定義するとオーバーライドされる (reliability: 0 → 60)。
-
-### プロパティ条件
-
-エンティティのプロパティ値を選択肢の条件に使える:
-
-```json
-{ "type": "property", "entity": "letter", "key": "reliability", "op": ">=", "value": 50 }
-```
-
-### GUI での操作
-
-1. 編集モードで左のエンティティパネルを展開
-2. 「Add Entity」でエンティティを追加
-3. プロパティを追加・編集
-4. `parentEntity` ドロップダウンで継承元を指定
+- **人物と物**: 人物の `knowledgeProfiles`（分野・正確さ・許容幅）、エンティティの名前・親エンティティ（`parentEntity` 継承）・プロパティ型/初期値、および自身の性質名の改名（継承子・条件/効果・知識ルール・本文 `[entity.prop]` まで一括追従）、`knowledgeRules` の追加・編集を行えます。
+- **差し込み文と語彙辞書**: `conversationTemplates`（発火条件・`priority`・`maxUses`）および `paraphraseLexicon`（単純候補と状態条件付き候補 `{ match, weight }`）を編集できます。
+- **二層分離の表現保持再生成**: 前提の数値を組み直しても、人手で磨いた `wording`・`paraphraseLexicon`・`conversationTemplates`・`entities[].description`（`StoryExpressionLayer`）を保持したまま骨格を再生成できます（API: `extractExpressionLayer` / `applyExpressionLayerToPremise` / `regenerateWithExpression`）。
 
 ---
 
-## 7. アイテムを拾って使う
+## 工程 6: 保存して守る
 
-**インベントリ** はプレイヤーが所持しているアイテムのリスト。
+- **`models/` 配下のサンプル保存**: 開発サーバー起動時、上部の「未保存の変更 n か所・保存」を押すと `/__studio/save` 経由で `loadModel` スキーマ＋整合検査と事前 `checkModel` を通したうえで元の JSON へ書き戻します。`models/generated/` 配下を編集した場合は「写して育てる」で `models/examples/` へ保存します。
+- **ローカルファイル入出力**: ローカルからドロップまたは「物語のファイルを開く…」で開いた物語は、「保存」で JSON ダウンロードとして書き出せます。
+- **CLI 回帰検査・安全性チェック**:
 
-### 追加/削除 (Effect)
-
-```json
-{ "type": "addItem", "key": "letter" }
-{ "type": "removeItem", "key": "letter" }
-```
-
-`key` はエンティティIDと対応させるのが推奨 (名前やプロパティをテキスト中で参照できる)。
-
-### 所持確認 (Condition)
-
-```json
-{ "type": "hasItem", "key": "letter", "value": true }
-```
-
-`value: false` で「持っていない」条件にできる。
-
-### writer_tutorial.json での例
-
-- 手紙を拾うと `addItem: letter` → 以降「手紙を見せる」選択肢が出る
-- 管理人に手紙を取られると `removeItem: letter`
-- Room 404 の鍵は `addItem: room_key` → `hasItem: room_key` で入室可能に
-
----
-
-## 8. Dynamic Text で動的な文章を作る
-
-ノードの `text` 内で動的な値を参照できる。
-
-### 変数参照 `{name}`
-
-```
-"Clues: {clues} | Trust: {trust}"
-"Suspect: {suspect_name}"
-```
-
-flags, resources, variables のどれでも `{key}` で参照可能。
-
-### エンティティ参照 `[entity_id]` / `[entity_id.property]`
-
-```
-"[manager] is behind the front desk"     → "Mr. Tanaka is behind the front desk"
-"The ink is [letter.ink_color]"           → "The ink is dark blue"
-"A [pen] sits on the desk"               → "A Fountain Pen sits on the desk"
-```
-
-- `[entity_id]` → エンティティの `name` を表示
-- `[entity_id.property]` → プロパティの値を表示
-
-### 条件付きテキスト `{?condition:text}`
-
-```
-"{?found_letter:The letter's words echo in your mind.}"
-"{?!found_letter:Something draws you to Room 404.}"
-"{?clues>=4:The pieces are falling into place.}"
-```
-
-- `{?flag:text}` → フラグが true なら表示
-- `{?!flag:text}` → フラグが false なら表示
-- `{?resource>=N:text}` → リソース比較
-- `{?hasEvent:id:text}` → イベント存在確認
-
-### writer_tutorial.json での例
-
-`manager_office` ノード:
-```
-"[manager] is behind the front desk, shuffling papers nervously.
-
-{?talked_to_manager:He looks even more nervous seeing you again.}
-{?!talked_to_manager:\"Oh, good morning,\" he says, avoiding eye contact.}"
-```
-
-初回訪問と再訪問でテキストが変わる。
-
-### 未描写プロパティの自動選択 `[entity~]`
-
-エンティティのプロパティを毎回違う角度で描写したい場合:
-
-```
-"You notice something about the [letter~]."
-```
-
-1回目: `"You notice something about the ink_color: dark blue."`
-2回目: `"You notice something about the paper_quality: expensive."`
-3回目: `"You notice something about the has_watermark: true."`
-
-全プロパティを描写し終えると、再びプールが最初に戻る。
-
-この機能を使うには `expandTemplateWithTracking()` を使い、`DescriptionState` を管理する必要がある。
-
----
-
-## 9. 複合条件で複雑な分岐を作る
-
-単一の条件だけでなく、複数条件を組み合わせられる。
-
-### AND (全て満たす)
-
-```json
-{
-  "type": "and",
-  "conditions": [
-    { "type": "resource", "key": "trust", "op": ">=", "value": 50 },
-    { "type": "resource", "key": "clues", "op": ">=", "value": 2 }
-  ]
-}
-```
-
-### OR (いずれか満たす)
-
-```json
-{
-  "type": "or",
-  "conditions": [
-    { "type": "flag", "key": "found_letter", "value": true },
-    { "type": "hasItem", "key": "room_key", "value": true }
-  ]
-}
-```
-
-### NOT (否定)
-
-```json
-{
-  "type": "not",
-  "condition": { "type": "hasItem", "key": "room_key", "value": true }
-}
-```
-
-### writer_tutorial.json での例
-
-管理人から詳細を引き出すには、trust >= 50 **かつ** clues >= 2 が必要:
-
-```json
-"conditions": [
-  { "type": "and", "conditions": [
-    { "type": "resource", "key": "trust", "op": ">=", "value": 50 },
-    { "type": "resource", "key": "clues", "op": ">=", "value": 2 }
-  ]}
-]
+```powershell
+npm run build:all
+npm run test          # engine-ts + studio + public-studio
+npm run validate      # models/examples/*.json スキーマ・整合一括検証
+npm run check:screen-frames
+npm run check:safety  # spec-index / docs-authority / encoding / tracked-eol
 ```
 
 ---
 
-## 10. イベントで物語中に事実を生成する
+## 工程 7: 出す・つなぐ
 
-**イベント** は物語の進行中に動的に生成されるエンティティ。「何が起きたか」を構造化して記録する。
+NarrativeGen の表現・知覚・履歴機能を余さず保持できる正本出力形式は **モデル JSON** です。各接続先とは **SP-SCREEN-001（画面フレーム）** および **SP-WP-001** を境界として接続します。
 
-### 生成 (Effect)
-
-```json
-{
-  "type": "createEvent",
-  "id": "manager_panicked",
-  "name": "Manager's Panic",
-  "properties": {
-    "location": { "defaultValue": "manager_office" },
-    "reaction": { "defaultValue": "grabbed letter" },
-    "fear_level": { "defaultValue": 80 }
-  }
-}
-```
-
-### 確認 (Condition)
-
-```json
-{ "type": "hasEvent", "key": "manager_panicked", "value": true }
-```
-
-### Dynamic Text で参照
-
-```
-"{?hasEvent:manager_panicked:His hands are still shaking.}"
-```
-
-### writer_tutorial.json での例
-
-管理人が手紙を掴んだとき `manager_panicked` イベントが生成される。
-以降のノードで「管理人が動揺した」という事実をテキストに反映できる。
-
-エンティティとの違い:
-- **エンティティ**: モデル定義時に存在する静的なもの
-- **イベント**: プレイ中の選択によって生成される動的な事実
+| 接続先 | 主な入口・契約 | 確認方法 |
+|---|---|---|
+| WritingPage | Studio「WritingPage の原稿を開く…」／「WritingPage の原稿を今の物語へ反映…」（`wp-ng-0.3` 形式・既存 `conditions`/`effects`/`properties` を保って非破壊反映） | Studio と WritingPage 往復、Reader での再生記録確認（[SP-WP-001](specs/writingpage-io-contract.md)） |
+| Unity C# SDK | `packages/sdk-unity`（UPM `com.yushimoji.narrativegen`）。`Engine.LoadModel` / `GameSession` / `ScreenFrameBuilder` / `PremiseStoryGenerator`（Wave 3B 近似探索・伝達力学対応済み） | `dotnet test packages/tests/NarrativeGen.Tests/NarrativeGen.Tests.csproj` / `npm run check:screen-frames`（[SP-UNITY-001](specs/unity-sdk.md)） |
+| UnityChatNovelGame | `adventure-reader` ブランチの `TitleScene` / `AdventureReader`・`Tools > FoundPhone > Play NarrativeGen JSON...` | EditMode / PlayMode テスト、配布 Player ビルド（[HANDOVER.md](../HANDOVER.md#unitychatnovelgamewritingpageとの接続)） |
 
 ---
 
-## 11. テンプレートで動的な会話を追加する
+## クイックリファレンス
 
-**ConversationTemplate** は、条件が揃ったときに自動的に挿入されるテキスト。
+### 条件（Condition）一覧
 
-### 定義
+| `type` | 用途 | 例 |
+|---|---|---|
+| `flag` | フラグ真偽 | `{ "type": "flag", "key": "met_npc", "value": true }` |
+| `resource` | リソース数値比較（`>=`, `<=`, `>`, `<`, `==`） | `{ "type": "resource", "key": "clues", "op": ">=", "value": 4 }` |
+| `variable` | 変数比較（数値・文字列・`contains` 等） | `{ "type": "variable", "key": "place", "op": "==", "value": "port" }` |
+| `hasItem` | 所持品確認 | `{ "type": "hasItem", "key": "room_key", "value": true }` |
+| `property` | エンティティ属性比較 | `{ "type": "property", "entity": "bell", "key": "marks", "op": ">=", "value": 5 }` |
+| `hasEvent` | 発生済みイベント確認 | `{ "type": "hasEvent", "key": "notice_hal", "value": true }` |
+| `knowledgeRule` | 人物と物に関する知覚異常評価 | `{ "type": "knowledgeRule", "ruleId": "belief_hal_bell" }` |
+| `timeWindow` | 経過手数範囲（`start` 〜 `end`） | `{ "type": "timeWindow", "start": 0, "end": 5 }` |
+| `and` / `or` / `not` | 論理結合・否定（入れ子可） | `{ "type": "not", "condition": { "type": "hasItem", "key": "key", "value": true } }` |
 
-```json
-"conversationTemplates": [
-  {
-    "id": "tmpl_evidence_mounting",
-    "trigger": {
-      "sessionConditions": [
-        { "type": "resource", "key": "clues", "op": ">=", "value": 3 }
-      ]
-    },
-    "text": "The pieces of the puzzle are coming together. You have {clues} clues.",
-    "insertContext": "progress",
-    "priority": 2,
-    "maxUses": 1
-  }
-]
-```
+### 効果（Effect）一覧
 
-| 要素 | 説明 |
-|------|------|
-| `trigger.sessionConditions` | セッション状態に基づく発火条件 |
-| `trigger.eventMatch` | イベントのプロパティに基づく発火条件 |
-| `text` | 挿入テキスト (Dynamic Text 構文使用可) |
-| `insertContext` | テキストの種類 (自由文字列) |
-| `priority` | 優先度 (数値が大きいほど優先) |
-| `maxUses` | 最大発火回数 |
+| `type` | 用途 | 例 |
+|---|---|---|
+| `setFlag` | フラグ設定 | `{ "type": "setFlag", "key": "found_letter", "value": true }` |
+| `addResource` | リソース増減 | `{ "type": "addResource", "key": "trust", "delta": 10 }` |
+| `setVariable` | 変数代入 | `{ "type": "setVariable", "key": "speaker", "value": "Haru" }` |
+| `modifyVariable` | 変数四則演算（`+`, `-`, `*`, `/`） | `{ "type": "modifyVariable", "key": "score", "op": "+", "value": 1 }` |
+| `addItem` / `removeItem` | 所持品追加・削除 | `{ "type": "addItem", "key": "letter" }` |
+| `perceiveEntity` | 知識に基づく違和感判定とイベント生成 | `{ "type": "perceiveEntity", "character": "a", "entity": "obj", "domain": "d", "expectations": { "weight": 4 }, "onlyIfNoticed": true }` |
+| `createEvent` | 事象イベントの動的生成・更新 | `{ "type": "createEvent", "id": "tell_a_b", "name": "会話", "properties": { "severity": { "defaultValue": 80 } } }` |
+| `goto` | 別ノードへの強制遷移 | `{ "type": "goto", "target": "ending_a" }` |
 
-### eventMatch によるトリガー
+### Dynamic Text・語彙スロット構文
 
-イベントのプロパティ値を条件にできる:
-
-```json
-"trigger": {
-  "eventMatch": {
-    "propertyChecks": [
-      { "key": "fear_level", "op": ">=", "value": 70 }
-    ]
-  }
-}
-```
-
-`fear_level >= 70` のイベントが存在する場合に発火する。
-
-### writer_tutorial.json での例
-
-3つのテンプレートが定義されている:
-1. **管理人の不安**: 話しかけた後 + trust < 40 のとき
-2. **証拠の蓄積**: clues >= 3 のとき
-3. **恐怖への反応**: fear_level >= 70 のイベントが存在するとき
+| 構文 | 働き | 例 |
+|---|---|---|
+| `{key}` | フラグ・リソース・変数の値 | `{clues}` / `{場所}` |
+| `[entity]` / `[entity.prop]` | エンティティ名・継承込みプロパティ値 | `[harbor_bell]` / `[harbor_bell.ring_count]` |
+| `[entity~]` | 未描写プロパティを順送り選択（反復回避） | `[rock~]` |
+| `{@slot}` / `{@slot@entityId}` | `paraphraseLexicon` から状態一致＋反復回避で語彙選択 | `{@air_feel}` / `{@mood@world_env}` |
+| `{?cond:text}` | 条件が真の時だけ本文を差し込み（`?!` で否定） | `{?hasEvent:notice_a:気づいた様子だ。}` |
 
 ---
 
-## 12. キャラクター知識モデルを定義する
-
-**キャラクター** は登場人物の知識プロファイルを定義する。各キャラクターは複数の知識領域 (domain) を持ち、エンティティのプロパティに対する「気づき」を制御できる。
-
-### 定義
-
-```json
-"characters": {
-  "detective": {
-    "id": "detective",
-    "name": "You (the detective)",
-    "knowledgeProfiles": [
-      { "domain": "forensics", "accuracy": 0.8, "tolerance": 15 },
-      { "domain": "general", "accuracy": 0.5, "tolerance": 30 }
-    ]
-  }
-}
-```
-
-| フィールド | 説明 |
-|-----------|------|
-| `domain` | 知識領域名 (自由文字列)。`"general"` はフォールバック |
-| `accuracy` | 正確性 (0.0-1.0)。高いほど異常を正確に検出 |
-| `tolerance` | 許容範囲。低いほど小さなずれにも気づく |
-
-### 使い方 (エンジンAPI)
-
-```javascript
-import { perceiveEntity, findKnowledgeProfile } from '@narrativegen/engine-ts'
-
-// キャラクターがエンティティを観察
-const result = perceiveEntity(
-  model.characters.detective,
-  'suspect_remedy',
-  { toxicity: 30 },       // 期待値 (toxicity は 30 以下のはず)
-  'forensics',             // 使う知識領域
-  model.entities
-)
-// result.noticed === true (toxicity 72 が tolerance 15 を超過)
-```
-
-### writer_tutorial.json での例
-
-- `detective`: forensics 領域の精度 0.8、許容範囲 15 → 手紙のインク色や紙質の異常に気づきやすい
-- `manager_char`: building 領域の精度 0.9 → 建物について非常に詳しいが、一般知識は低い
-
----
-
-## 13. 言い換え辞書でテキストに変化をつける
-
-**paraphraseLexicon** は単語の言い換え候補を定義する辞書。同じ言葉を繰り返さずに、テキストにバリエーションを持たせる。
-
-### 基本定義 (文字列配列)
-
-```json
-"paraphraseLexicon": {
-  "investigate": ["examine", "look into", "inspect", "scrutinize"],
-  "letter": ["note", "message", "correspondence"]
-}
-```
-
-### 条件付きバリアント
-
-プロパティ値に応じて選択される言い換え:
-
-```json
-"nervous": [
-  "anxious",
-  { "text": "terrified", "match": { "fear_level": 80 }, "weight": 2.0 },
-  { "text": "uneasy", "weight": 1.0 }
-]
-```
-
-| フィールド | 説明 |
-|-----------|------|
-| `text` | 言い換えテキスト |
-| `match` | プロパティ条件 (キー → 値)。一致する場合のみ候補になる |
-| `weight` | 選択重み (デフォルト 1.0)。高いほど選ばれやすい |
-
-### 言い換えAPI の使い方
-
-```javascript
-import { applyParaphrase, buildParaphraseContext } from '@narrativegen/engine-ts'
-
-const context = buildParaphraseContext('manager', model.entities)
-const result = applyParaphrase('nervous', model.paraphraseLexicon, 42, context)
-// → "anxious" or "uneasy" (seed=42 で決定的)
-```
-
-### 辞書の使用例
-
-- `"investigate"` → examine / look into / inspect / scrutinize
-- `"nervous"` → anxious / terrified (fear_level=80 のとき) / uneasy
-- `"letter"` → note / message / correspondence
-
----
-
-## 14. 完成モデルの確認
-
-`writer_tutorial.json` は以下の全機能を使っている:
-
-| 機能 | 使用箇所 |
-|------|----------|
-| フラグ (flag) | `found_letter`, `talked_to_manager`, `examined_envelope`, `discovered_truth` |
-| リソース (resource) | `clues`, `trust` |
-| 変数 (variable) | `suspect_name`, `letter_content` |
-| エンティティ (entity) | `evidence_base`, `letter`, `pen`, `manager` |
-| 継承 (parentEntity) | `letter` → `evidence_base` |
-| アイテム (inventory) | `letter`, `room_key`, `pen` |
-| Dynamic Text | `{clues}`, `[manager]`, `[pen.ink_color]`, `{?found_letter:...}` |
-| 複合条件 (and) | trust >= 50 AND clues >= 2 |
-| 否定条件 (not) | NOT hasItem room_key |
-| イベント生成 (createEvent) | `manager_panicked`, `showed_mercy`, `truth_discovered` |
-| イベント確認 (hasEvent) | `{?hasEvent:manager_panicked:...}` |
-| テンプレート | 3件 (sessionConditions + eventMatch) |
-| キャラクター | `detective` (forensics/general), `manager_char` (building/general) |
-| 言い換え辞書 | `investigate`, `nervous` (条件付き), `letter` |
-
-### バリデーション
-
-```bash
-npm run validate
-# → "Validated: writer_tutorial.json" が表示されればOK
-```
-
-### プレイ確認
-
-1. Web Tester でモデルを選択して実行
-2. 以下のルートを試す:
-   - **最短ルート**: 手紙を拾う → 管理人に見せる → 鍵を得る → Room 404
-   - **信頼ルート**: 手紙を拾う → 封筒調査 → 丁寧に聞く → 追及 → Room 404
-   - **回り道ルート**: 無視 → 翌日拾う → 直接 Room 404 → 鍵なし → 管理人
-
----
-
-## Stage 3: 検証・調整 (Validate)
-
-Stage 2 でモデルを作り終えたら、エクスポートする前に検証を行う。NarrativeGen は自動検証ツールと手動確認を組み合わせて品質を担保する。
-
-### スキーマ検証
-
-コマンドラインで全モデルを一括検証できる:
-
-```bash
-npm run validate
-# → "Validated: your_model.json" が表示されればOK
-```
-
-スキーマ検証は JSON 構造の妥当性を確認する (必須フィールド、型、参照の整合性)。
-
-### 構造検証 (Validation Panel)
-
-Web Tester の Validation Panel では以下が自動チェックされる:
-
-- **循環参照**: 選択肢が自分自身のノードに戻るループ
-- **孤立ノード**: どこからも到達できないノード
-- **未定義参照**: 存在しないノードIDへの遷移
-- **未使用フラグ/リソース**: 定義されているが条件/効果で参照されていない変数
-
-### 推論エンジンによる分析
-
-NodeGraph タブで推論エンジンを使った高度な分析ができる:
-
-| 機能 | 用途 | 操作 |
-|------|------|------|
-| パス分析 (UC-1) | 開始から各エンディングまでの全ルートを列挙 | ノード右クリック → "パス分析" |
-| 到達可能性 (UC-2) | 指定ノードに到達可能かを条件付きで検証 | ノード右クリック → "到達可能性" |
-| 影響分析 (UC-3) | ある条件/効果が他のノードにどう波及するかを表示 | 推論パネル → "影響分析" |
-| What-if (UC-5) | 仮の状態を設定してシナリオを試す | 推論パネル → "What-if" |
-
-推論ハイライトにより、分析結果がグラフ上に色分け表示される。
-
-### プレイテスト
-
-Story タブの Play モードで実際に物語を通しプレイする。確認すべきポイント:
-
-- 全主要ルートを少なくとも1回は通過する
-- 条件による選択肢の出現/非表示が意図通りか
-- Dynamic Text の展開が正しいか
-- テキストの読み心地 (段落フェードイン、選択肢のインライン配置)
-- 画像/BGM を設定した場合はその再生確認
-
-### チェックリスト: Stage 4 に進む前に
-
-- [ ] `npm run validate` が通過する
-- [ ] Validation Panel で構造エラーがゼロ
-- [ ] 到達可能性分析で孤立ノードがゼロ
-- [ ] 主要ルートのプレイテストが完了
-- [ ] Dynamic Text / 条件分岐の動作を確認済み
-
----
-
-## Stage 4: エクスポート (Export)
-
-検証済みモデルをターゲットランタイム用にエクスポートする。
-
-### エクスポート形式
-
-| 形式 | 用途 | 特徴 |
-|------|------|------|
-| **JSON** | NarrativeGen engine-ts / sdk-unity | **主要パス**。全機能が完全に保存される |
-| CSV | スプレッドシート編集 / 外部ツール連携 | テキスト一括編集に便利。構造は単純化される |
-| Yarn | Unity Yarn Spinner ランタイム | Unity 連携の互換形式 |
-| Ink | Inkle ランタイム | Inkle エコシステムとの互換 |
-| Twine | Twine ランタイム | Twine コミュニティとの互換 |
-
-ツールバーの「エクスポート...」から形式を選択してダウンロード。
-
-### JSON 主軸戦略
-
-NarrativeGen の独自機能 (Dynamic Text、Entity-Property、ConversationTemplate、Event、Character Knowledge) は **JSON 形式でのみ完全に保存される**。Yarn / Ink / Twine は互換用であり、これらの独自機能は部分的にしかエクスポートされない。
-
-独自機能を活用する場合は JSON エクスポート + engine-ts または sdk-unity ランタイムを使用すること。
-
-### 制限事項
-
-- Dynamic Text 構文 (`[entity.property]`、`{?condition:text}`) は Yarn / Ink / Twine で非互換。プレーンテキストとして出力される
-- Entity-Property / ConversationTemplate / Event のメタデータは JSON 以外では失われる
-- CSV インポート → 編集 → CSV エクスポートのラウンドトリップは可能だが、条件/効果の複雑な構造は単純化される
-
----
-
-## Stage 5: ランタイム統合 (Integrate)
-
-エクスポートしたモデルを Unity や他のランタイムに組み込む。
-
-### Unity 統合 (JSON + sdk-unity)
-
-1. **モデル配置**: エクスポートした JSON ファイルを Unity プロジェクトの `Assets/Resources/` 等に配置
-2. **SDK セットアップ**: Unity Package Manager から NarrativeGen SDK をインストール (UPM)
-3. **UI 接続**: テキスト表示コンポーネントと選択肢ボタンを SDK の API に接続
-4. **条件/効果**: エンジンが自動的に評価・適用する
-5. **セーブ/ロード**: SDK の serialize / deserialize API でセッション状態を保存・復元
-
-詳細は `docs/specs/unity-sdk.md` (SP-UNITY-001) を参照。
-
-**互換境界**: SP-UNITY-001 で定義した SDK runtime scope は完了している。条件/効果、session serialization、Entity の継承プロパティ、Dynamic Text の主要展開と追跡、Event、ConversationTemplate は C# 経路を持つ。一方、TypeScript の authoring/analysis helper である Anomaly Detection と Character Knowledge / Perception Policy は同等の C# API をまだ持たないため、それらを Unity runtime 内で直接評価するモデルは別の parity slice が必要。旧来の一括「85%」表記は使用しない。正確な対応表は `docs/specs/unity-sdk.md` を参照する。
-
-### 他のランタイム
-
-- **Yarn Spinner**: `.yarn` ファイルを Unity Yarn Spinner ランタイムで読み込む
-- **Ink**: `.ink` ファイルを Inkle ランタイムで読み込む
-- **Twine**: `.html` ファイルをブラウザで直接開く
-
-これらの形式では NarrativeGen 独自機能は利用できない。
-
----
-
-## 高度な機能
-
-このガイドでカバーした機能を使いこなせたら、以下の高度な機能も活用できる:
-
-- **ノードグループ**: `node_group` フィールドでノードを階層化する
-- **プロパティ異常検出**: エンティティのプロパティ値が期待範囲を超えたときの検出
-- **説明トラッカー**: 同じエンティティを繰り返し説明しないための制御 (`[entity~]` 構文)
-
-### リファレンス
-
-- `docs/spec-index.json` / `docs/spec-viewer.html` -- 現行仕様の一覧とライフサイクル状態
-- `docs/spreadsheet-format.md` -- CSV フォーマット仕様
-- `docs/specs/` -- 各機能の詳細仕様書
-
----
-
-## 条件・効果 一覧 (クイックリファレンス)
-
-### 条件 (Condition)
-
-| type | 用途 | 例 |
-|------|------|-----|
-| `flag` | フラグ確認 | `{ "type": "flag", "key": "met_npc", "value": true }` |
-| `resource` | リソース比較 | `{ "type": "resource", "key": "gold", "op": ">=", "value": 100 }` |
-| `variable` | 変数比較 | `{ "type": "variable", "key": "name", "op": "==", "value": "Alice" }` |
-| `hasItem` | アイテム所持 | `{ "type": "hasItem", "key": "sword", "value": true }` |
-| `property` | エンティティプロパティ | `{ "type": "property", "entity": "potion", "key": "potency", "op": ">=", "value": 50 }` |
-| `hasEvent` | イベント存在 | `{ "type": "hasEvent", "key": "battle_won", "value": true }` |
-| `timeWindow` | 時間範囲 | `{ "type": "timeWindow", "start": 5, "end": 10 }` |
-| `and` | 全条件を満たす | `{ "type": "and", "conditions": [...] }` |
-| `or` | いずれかを満たす | `{ "type": "or", "conditions": [...] }` |
-| `not` | 条件の否定 | `{ "type": "not", "condition": {...} }` |
-
-### 効果 (Effect)
-
-| type | 用途 | 例 |
-|------|------|-----|
-| `setFlag` | フラグ設定 | `{ "type": "setFlag", "key": "met_npc", "value": true }` |
-| `addResource` | リソース増減 | `{ "type": "addResource", "key": "gold", "delta": -50 }` |
-| `setVariable` | 変数設定 | `{ "type": "setVariable", "key": "location", "value": "forest" }` |
-| `modifyVariable` | 変数演算 | `{ "type": "modifyVariable", "key": "score", "op": "+", "value": 10 }` |
-| `addItem` | アイテム追加 | `{ "type": "addItem", "key": "sword" }` |
-| `removeItem` | アイテム削除 | `{ "type": "removeItem", "key": "sword" }` |
-| `goto` | 強制遷移 | `{ "type": "goto", "target": "game_over" }` |
-| `createEvent` | イベント生成 | `{ "type": "createEvent", "id": "discovery", "name": "Found Clue", "properties": {...} }` |
-
-### Dynamic Text 構文
-
-| 構文 | 用途 | 例 |
-|------|------|-----|
-| `{key}` | 変数/フラグ/リソース値 | `{gold}`, `{player_name}` |
-| `[entity]` | エンティティ名 | `[sword]` → "Iron Sword" |
-| `[entity.prop]` | プロパティ値 | `[sword.damage]` → "25" |
-| `{?flag:text}` | フラグが true なら表示 | `{?has_key:You have the key.}` |
-| `{?!flag:text}` | フラグが false なら表示 | `{?!has_key:The door is locked.}` |
-| `{?res>=N:text}` | リソース比較で表示 | `{?gold>=100:You can afford it.}` |
-| `[entity~]` | 未描写プロパティを自動選択 | `[sword~]` → "damage: 25" (次回は別のプロパティ) |
+## 関連正本
+
+- [作業申し送り（HANDOVER.md）](../HANDOVER.md)
+- [製品の境界（INVARIANTS.md）](INVARIANTS.md) / [作業規則（REPO_LOCAL_RULES.md）](REPO_LOCAL_RULES.md)
+- [SP-PIPE-001 制作ワークフロー](specs/pipeline-workflow.md) / [SP-STUDIO-001 Studio](specs/studio-rebuild.md)
+- [SP-PREMISE-001 前提から物語を組む](specs/premise-driven-story.md) / [SP-SCREEN-001 画面フレーム](specs/screen-frame.md)
+- [SP-WP-001 WritingPage I/O](specs/writingpage-io-contract.md) / [SP-UNITY-001 Unity SDK](specs/unity-sdk.md)
+- [SP-VAR-001 変数システム](specs/variable-system.md) / [仕様一覧](spec-index.json)

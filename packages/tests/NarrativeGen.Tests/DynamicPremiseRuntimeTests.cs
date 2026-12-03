@@ -28,6 +28,7 @@ namespace NarrativeGen.Tests
         [TestCase("brass-weight", new[] { "look_baker", "tell_baker_clerk", "look_clerk", "verify_baker" })]
         [TestCase("sandstone-expedition", new[] { "bridge__look_surveyor_ren", "bridge__verify_surveyor_ren", "go_alcove", "alcove__look_surveyor_ren", "alcove__verify_surveyor_ren" })]
         [TestCase("canyon-traverse-survey", new[] { "bridge_scan__look_pilot_ren", "bridge_scan__verify_pilot_ren", "go_wind_gorge", "wind_gorge__look_pilot_ren", "wind_gorge__verify_pilot_ren", "go_relay_post", "relay_post__look_pilot_ren", "relay_post__verify_pilot_ren" })]
+        [TestCase("harbor-bell-rumor", new[] { "look_pilot", "look_watchman", "ask_mishear_apprentice_watchman", "lie_watchman_broker", "look_broker", "look_apprentice", "verify_watchman" })]
         public void PremiseStoryGenerator_MatchesTypeScriptScreenFrames(string name, string[] path)
         {
             var dir = TestContext.CurrentContext.TestDirectory;
@@ -61,7 +62,7 @@ namespace NarrativeGen.Tests
                 foreach (var e in generated.Derivation.Endings) probSum += e.Probability;
                 Assert.That(probSum, Is.EqualTo(1.0).Within(0.01));
             }
-            Assert.That(generated.Derivation.SearchMode, Is.EqualTo("exact"));
+            Assert.That(generated.Derivation.SearchMode, Is.EqualTo(name == "harbor-bell-rumor" ? "bounded" : "exact"));
         }
 
         [Test]
