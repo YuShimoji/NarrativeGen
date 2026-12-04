@@ -4,9 +4,9 @@ NarrativeGen is an experimental, entity- and property-driven narrative generatio
 
 ## Resume First
 
-For AI agents, start with [`AGENTS.md`](AGENTS.md), then [`docs/REPO_LOCAL_RULES.md`](docs/REPO_LOCAL_RULES.md), then [`HANDOVER.md`](HANDOVER.md). For human resume, [`HANDOVER.md`](HANDOVER.md) remains the current-state entrypoint with recommended next work, validation commands, and links to supporting docs.
+For AI agents, start with [`AGENTS.md`](AGENTS.md), then [`docs/REPO_LOCAL_RULES.md`](docs/REPO_LOCAL_RULES.md), then [`CONTINUATION.md`](CONTINUATION.md). For human resume, [`CONTINUATION.md`](CONTINUATION.md) remains the current-state entrypoint with recommended next work, validation commands, and links to supporting docs.
 
-The same current snapshot is available without a local clone at [NarrativeGen current status on GitHub](https://github.com/YuShimoji/NarrativeGen/blob/main/HANDOVER.md). Do not maintain a second manual status page or Wiki copy; any future external cockpit should be generated from the canonical files below.
+The same current snapshot is available without a local clone at [NarrativeGen current status on GitHub](https://github.com/YuShimoji/NarrativeGen/blob/main/CONTINUATION.md). Do not maintain a second manual status page or Wiki copy; any future external cockpit should be generated from the canonical files below.
 
 - Authoring workflow: [`docs/AUTHORING_GUIDE.md`](docs/AUTHORING_GUIDE.md)
 - Roadmap: [`docs/plans/DEVELOPMENT_PLAN.md`](docs/plans/DEVELOPMENT_PLAN.md)
@@ -114,7 +114,7 @@ Studio runs at `http://127.0.0.1:5185/` via `npm run dev` (or `npm run dev:studi
 - JSON is the primary full-fidelity model format.
 - Studio provides judgment tracing, whole-story checking, in-place editing, premise-driven generation, and WritingPage roundtrip.
 - Unity SDK follows TypeScript engine parity; TypeScript remains the SDK source of truth.
-- Studio and WritingPage exchange hand-off 0.2 files. Studio, Unity Editor and WritingPage Reader can display the shared sample route. See the [integration handoff](HANDOVER.md#unitychatnovelgamewritingpageとの接続) for the workflow and checks.
+- Studio and WritingPage exchange hand-off 0.2 files. Studio, Unity Editor and WritingPage Reader can display the shared sample route. See the [integration handoff](docs/OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続) for the workflow and checks.
 
 ## Specs
 
@@ -145,7 +145,7 @@ See [`packages/sdk-unity/README.md`](packages/sdk-unity/README.md) for API detai
 ## Operations Notes
 
 - Historical planning and session-state files are not kept as repo documents; use Git history when needed.
-- Agent operating rules belong in `docs/REPO_LOCAL_RULES.md`; current restart state belongs in `HANDOVER.md`.
+- Agent operating rules belong in `docs/REPO_LOCAL_RULES.md`; current restart state belongs in `CONTINUATION.md`.
 - Roadmap intent belongs in `docs/plans/DEVELOPMENT_PLAN.md`.
 - Durable decisions belong in `docs/governance/decision-log.md`.
 - Encoding and spec safety checks are part of normal doc and config work.

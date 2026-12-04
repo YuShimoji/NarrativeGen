@@ -6,7 +6,7 @@ Minimum route:
 
 1. `AGENTS.md`
 2. `docs/REPO_LOCAL_RULES.md`
-3. `HANDOVER.md`
+3. `CONTINUATION.md`
 
 Read `README.md`, `docs/spec-index.json`, and specs only when the current task
 needs them.

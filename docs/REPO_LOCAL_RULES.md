@@ -8,11 +8,11 @@ NarrativeGenで毎回効く規則は、この1ファイルに置く。
 
 ## 読む順と置き場
 
-通常の再開で読むのは `AGENTS.md` → この文書 → `HANDOVER.md`。他は、今の作業に必要な節だけ読む。
+通常の再開で読むのは `AGENTS.md` → この文書 → `CONTINUATION.md`。他は、今の作業に必要な節だけ読む。
 
 | 知りたいこと | 置き場 |
 |---|---|
-| 現在地・次の作業・人の確認待ち | `HANDOVER.md`（1つの現在形に書き換える。日付つきの経過は積まない） |
+| 現在地・次の作業・人の確認待ち | `CONTINUATION.md`（1つの現在形に書き換える。日付つきの経過は積まない） |
 | 仕様と状態 | `docs/spec-index.json`、`docs/specs/` |
 | 製品の境界 | `docs/INVARIANTS.md` |
 | userの依頼の原文 | `docs/USER_REQUEST_LEDGER.md` |
@@ -64,3 +64,18 @@ NarrativeGenで毎回効く規則は、この1ファイルに置く。
 - userの操作が要る時は、開くもの・手順・成功の見え方・うまくいかない時に返すものを書く。
 - 聞くのは体験が分かれる判断だけ。正本で分かることは聞き直さない。手動確認の依頼と次の方向の選択を、同じ問いに混ぜない。
 - 訂正されたら、リポジトリの事実で確かめ、同じ作業の中で直す。
+
+## 再開手順
+
+`AGENTS.md` → `docs/REPO_LOCAL_RULES.md`（2026-11-22に1ファイルへ整理。`docs/ai/`は廃止）→ ルート直下の `CONTINUATION.md` → [SP-PIPE-001](specs/pipeline-workflow.md)（工程の全体）→ 作業する工程の仕様。
+
+`main`はStudioの前提入力と聞き込みクエスト（旧`studio-premise-input-draft`）、Unity SDK互換修正（旧`unity-playback-compatibility`）、画面フレームと0.2を含む。別端末の作業差分を保全して`main`から再開する。fresh cloneで依存関係が無い時は先に`npm ci --foreground-scripts`を実行する。
+
+```powershell
+git switch main
+git pull --ff-only origin main
+npm ls --depth=0
+npm run check:safety
+npm run test:engine
+npm run dev:studio
+```

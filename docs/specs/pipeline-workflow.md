@@ -88,7 +88,7 @@ flowchart TD
 |---|---|---|
 | 自作前提から一本を仕上げる作者受入 | 入力・試算・再生・編集・再読込の使い勝手は実作品で未確認 | [Wave 2 受入確認ページ](../../apps/studio/acceptance.html) で作者が一本を結末まで作り、止まった操作を確認する |
 | 経過数条件・変数演算効果・性質名改名のGUI編集 | 5で一部の時間条件・変数計算・改名をGUIから直せない | Studio編集の受入後に Wave 3A で対応 |
-| 7の配布経路は保留 | UnityChatNovelGame Editor・VastCore隔離ブリッジで試遊できる。配布Playerへの接続は未完 | [接続の申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続) |
+| 7の配布経路は保留 | UnityChatNovelGame Editor・VastCore隔離ブリッジで試遊できる。配布Playerへの接続は未完 | [接続の申し送り](../OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続) |
 
 ## HUMAN_AUTHORITY 確認結果（2026-03-27、#4は2026-11-22に改めた）
 
@@ -107,4 +107,4 @@ flowchart TD
 - SP-KNOW-001 / SP-KNOW-002 / SP-ANOMALY-001 / SP-EVENT-001: 必然の段（知識・違和感・出来事）
 - SP-TGEN-001 / SP-TEXT-001 / SP-DYNAMIC-001: 文章の展開と差し込み
 - SP-SCHEMA-001 / SP-ENGINE-001: モデルの形と実行
-- SP-EXP-YARN-001 / SP-UNITY-001: 工程7。Unity試遊の接続状況は[申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続)
+- SP-EXP-YARN-001 / SP-UNITY-001: 工程7。Unity試遊の接続状況は[申し送り](../OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続)

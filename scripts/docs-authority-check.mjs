@@ -10,7 +10,7 @@ const REPO_ROOT = resolve(dirname(SCRIPT_PATH), '..')
 const REQUIRED_AUTHORITIES = [
   ['AGENTS.md', 'AI entry pointer'],
   ['README.md', 'project overview'],
-  ['HANDOVER.md', 'current state and next work'],
+  ['CONTINUATION.md', 'current state and next work'],
   ['docs/REPO_LOCAL_RULES.md', 'repo-local operating rules'],
   ['docs/spec-index.json', 'spec lifecycle state'],
   ['docs/INVARIANTS.md', 'non-negotiable product boundaries'],
@@ -27,13 +27,13 @@ const MARKDOWN_ENTRYPOINTS = [
   'CLAUDE.md',
   '.claude/CLAUDE.md',
   'README.md',
-  'HANDOVER.md',
+  'CONTINUATION.md',
   ...REQUIRED_AUTHORITIES.map(([path]) => path).filter((path) => path.endsWith('.md')),
   'docs/project-status.md',
 ]
 
 const ALLOWED_CAPSULE_PATHS = new Set([
-  'HANDOVER.md',
+  'CONTINUATION.md',
   'docs/project-status.md',
   'docs/governance/decision-log.md',
   'docs/plans/DEVELOPMENT_PLAN.md',
@@ -42,7 +42,7 @@ const ALLOWED_CAPSULE_PATHS = new Set([
 const CAPSULE_NAME_RULES = [
   {
     pattern: /^(?:(?:current|project|session|runtime|development|features?)[-_])*(?:state|status|progress|handoff|handover)(?:[-_].+)?\.md$/i,
-    owner: 'Current state and restart context belong in HANDOVER.md.',
+    owner: 'Current state and restart context belong in the root CONTINUATION.md.',
   },
   {
     pattern: /^(?:development[-_]plan|restart[-_]roadmap|(?:.+[-_])?roadmap)(?:[-_].+)?\.md$/i,

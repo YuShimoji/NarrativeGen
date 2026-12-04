@@ -28,5 +28,5 @@
 ## 報告メモ
 - 現在地、今回何が動くようになったか、意図して決めなかったこと、検証鮮度、次に異なる bottleneck を解く 2-4 入口を自然文でつなぐ。
 - 選択肢は `Advance / Audit / Excise / Explore / Verify / Publish` 等の異なるレーンから必要なものだけを選び、完了すると何が可能になるかを示す。
-- status は `HANDOVER.md` に一度だけ書き、古い時系列節を追加し続けない。履歴は Git に任せる。
-- repo をローカルで開かない人には GitHub 上の `HANDOVER.md` を現在地入口として案内する。別の外部 status 面を採用する場合は自動投影し、手動の第二正本にしない。
+- status は `CONTINUATION.md` に一度だけ書き、古い時系列節を追加し続けない。履歴は Git に任せる。
+- repo をローカルで開かない人には GitHub 上の `CONTINUATION.md` を現在地入口として案内する。別の外部 status 面を採用する場合は自動投影し、手動の第二正本にしない。

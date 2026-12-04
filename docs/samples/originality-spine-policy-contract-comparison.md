@@ -378,7 +378,7 @@ Implementation authority: separate G2 IMPLEMENT packet
 - **Success signals**: A invariants pass; wiring count stays at 5 primary units (or documented equivalent); missing/fallback diagnostics are stable; player copy has no raw diagnostics; model switch cannot return stale choice; G0 review debt remains separate。
 - **Validation budget**: schema/model integrity; focused engine condition/cache tests; current originality route regression; focused Web/Dashboard E2E; model sync; relevant build; C# parity is a separately approved later slice。
 - **Hard stops**: invariant conflict、approved public schema/API を越える判断、TS/C# semantic divergence、new dependency、human creative choice entering technical contract。
-- **Closeout**: owning spec/index if lifecycle changes、roadmap/HANDOVER、review/readback、focused evidence、explicit-path commit/push、remote parity。
+- **Closeout**: owning spec/index if lifecycle changes、roadmap/CONTINUATION、review/readback、focused evidence、explicit-path commit/push、remote parity。
 
 ## Authority boundary
 

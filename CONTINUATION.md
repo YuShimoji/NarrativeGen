@@ -1,12 +1,12 @@
 # NarrativeGen 再開先
 
-使えるもの・接続の詳細・残る作業は [HANDOVER.md](HANDOVER.md)、工程の全体は [SP-PIPE-001](docs/specs/pipeline-workflow.md)、規則は [作業規則](docs/REPO_LOCAL_RULES.md)。
+使えるもの・接続の詳細は [docs/OPERATOR_WORKFLOW.md](docs/OPERATOR_WORKFLOW.md)、残る作業は [DEVELOPMENT_PLAN](docs/plans/DEVELOPMENT_PLAN.md#residual-work)、工程の全体は [SP-PIPE-001](docs/specs/pipeline-workflow.md)、規則は [作業規則](docs/REPO_LOCAL_RULES.md)。
 この文書は現在地・判断待ち・再開点だけを持つ。
 
 ## 目標と完成条件
 
 作者が物と人物の知識を一度定義すれば、エンジンが違和感・出来事・文章・選択肢の開閉を決定論で導き、作者がその判断を Studio で確かめられる物語生成システムにする。
-UnityChatNovelGame・WritingPage・VastCore と同じ物語を往復できることを含む。詳細は [HANDOVER.md](HANDOVER.md) と [SP-PREMISE-001](docs/specs/premise-driven-story.md)。
+UnityChatNovelGame・WritingPage・VastCore と同じ物語を往復できることを含む。詳細は [docs/OPERATOR_WORKFLOW.md](docs/OPERATOR_WORKFLOW.md) と [SP-PREMISE-001](docs/specs/premise-driven-story.md)。
 
 ## 現在地
 
@@ -32,10 +32,9 @@ UnityChatNovelGame・WritingPage・VastCore と同じ物語を往復できるこ
 ## ブロッカー
 
 - 数値が増え続ける物語（`trading`・`writer_tutorial`）の点検は状態数2000で打ち切る。画面に打ち切りを明示している。
-- 状態文書の統一が途中: [HANDOVER.md](HANDOVER.md) は `scripts/docs-authority-check.mjs`・`docs/spec-index.json` が参照する。一本化には検査スクリプトの付け替えが要り、持ち主の判断を待つ。
 
 ## 引き継ぎ
 
 - 実装commit: `947c401`。HEAD はこの文書を追加したcommit（branch `docs/continuation-state`）。
-- テスト: エンジン427件・Studio 14件・.NET 59件（警告0）が HANDOVER の記録。この文書の追加ではテストを再実行していない。
+- テスト: エンジン427件・Studio 14件・.NET 59件（警告0）が旧 HANDOVER.md（2026-12-02）の記録。この文書の追加ではテストを再実行していない。
 - 上流: branch `docs/continuation-state` はローカルだけ。GitHub 上でこのリポジトリが公開（PUBLIC）設定のため、共通の Git 規則に従い未push。

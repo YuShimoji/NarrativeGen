@@ -26,7 +26,7 @@ Cloudで3browserも診断した。Firefoxは書き込み可能なFontconfig cach
 
 Start skillには次の手順を指定する:
 
-1. Repository rootの`AGENTS.md`、`docs/REPO_LOCAL_RULES.md`、`HANDOVER.md`を読む。
+1. Repository rootの`AGENTS.md`、`docs/REPO_LOCAL_RULES.md`、`CONTINUATION.md`を読む。
 2. 上表のCloud用profileとcache変数をexportして`bash scripts/codex/maintenance.sh`を実行する。依存の入力、runtime、browser profileまたはbrowser保存先が変わった時だけsetupを再実行し、生成物をbuildする。
 3. UIを編集する時は`npm run dev:public`（port 5174）または`npm run dev:tester`（port 5173）を起動してreadyを確認する。テストのwebServerは自動起動なので別サーバーは不要。
 4. 変更に応じた対象試験を実行する。結果は同じtaskと担当ファイルへ保存し、別chatへの通知・ACK・自動転送を行わない。

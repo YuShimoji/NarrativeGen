@@ -11,6 +11,7 @@ test('rejects common aliases for duplicate authority capsules', () => {
     'docs/CURRENT_STATE.md',
     'docs/current-project-status.md',
     'docs/HANDOFF.md',
+    'HANDOVER.md',
     'docs/PROGRESS.md',
     'docs/DEVELOPMENT_PLAN-copy.md',
     'docs/ROADMAP-v2.md',
@@ -29,7 +30,7 @@ test('rejects common aliases for duplicate authority capsules', () => {
 
 test('allows canonical owners and unrelated durable documents', () => {
   const allowed = [
-    'HANDOVER.md',
+    'CONTINUATION.md',
     'docs/project-status.md',
     'docs/governance/decision-log.md',
     'docs/plans/DEVELOPMENT_PLAN.md',

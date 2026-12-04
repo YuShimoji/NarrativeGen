@@ -176,7 +176,7 @@ NarrativeGen の表現・知覚・履歴機能を余さず保持できる正本�
 |---|---|---|
 | WritingPage | Studio「WritingPage の原稿を開く…」／「WritingPage の原稿を今の物語へ反映…」（`wp-ng-0.3` 形式・既存 `conditions`/`effects`/`properties` を保って非破壊反映） | Studio と WritingPage 往復、Reader での再生記録確認（[SP-WP-001](specs/writingpage-io-contract.md)） |
 | Unity C# SDK | `packages/sdk-unity`（UPM `com.yushimoji.narrativegen`）。`Engine.LoadModel` / `GameSession` / `ScreenFrameBuilder` / `PremiseStoryGenerator`（Wave 3B 近似探索・伝達力学対応済み） | `dotnet test packages/tests/NarrativeGen.Tests/NarrativeGen.Tests.csproj` / `npm run check:screen-frames`（[SP-UNITY-001](specs/unity-sdk.md)） |
-| UnityChatNovelGame | `adventure-reader` ブランチの `TitleScene` / `AdventureReader`・`Tools > FoundPhone > Play NarrativeGen JSON...` | EditMode / PlayMode テスト、配布 Player ビルド（[HANDOVER.md](../HANDOVER.md#unitychatnovelgamewritingpageとの接続)） |
+| UnityChatNovelGame | `adventure-reader` ブランチの `TitleScene` / `AdventureReader`・`Tools > FoundPhone > Play NarrativeGen JSON...` | EditMode / PlayMode テスト、配布 Player ビルド（[CONTINUATION.md](OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続)） |
 
 ---
 
@@ -223,7 +223,7 @@ NarrativeGen の表現・知覚・履歴機能を余さず保持できる正本�
 
 ## 関連正本
 
-- [作業申し送り（HANDOVER.md）](../HANDOVER.md)
+- [再開先（CONTINUATION.md）](../CONTINUATION.md)
 - [製品の境界（INVARIANTS.md）](INVARIANTS.md) / [作業規則（REPO_LOCAL_RULES.md）](REPO_LOCAL_RULES.md)
 - [SP-PIPE-001 制作ワークフロー](specs/pipeline-workflow.md) / [SP-STUDIO-001 Studio](specs/studio-rebuild.md)
 - [SP-PREMISE-001 前提から物語を組む](specs/premise-driven-story.md) / [SP-SCREEN-001 画面フレーム](specs/screen-frame.md)

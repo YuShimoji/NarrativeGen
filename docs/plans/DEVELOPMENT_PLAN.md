@@ -3,7 +3,7 @@
 Status: roadmap source of truth
 Last updated: 2026-12-02 (Wave 3A complete: legacy web-tester retired and removed; Studio is sole authoring/playback surface)
 
-This file is the single roadmap document. Agent operating rules live in `docs/REPO_LOCAL_RULES.md`; current state and next resume steps live in the root `HANDOVER.md`; feature/spec status lives in `docs/spec-index.json`; durable decisions live in `docs/governance/decision-log.md`.
+This file is the single roadmap document. Agent operating rules live in `docs/REPO_LOCAL_RULES.md`; current state and next resume steps live in the root `CONTINUATION.md`; feature/spec status lives in `docs/spec-index.json`; durable decisions live in `docs/governance/decision-log.md`.
 
 ## Current Priorities
 
@@ -114,11 +114,11 @@ Review sequence: three same-content direction mocks -> one-screen macro contract
 - Promote governance checks (`check:spec-index`, `check:models-sync`, `check:encoding-safety`) from maintenance habit to release-readiness criteria.
 - Keep roadmap entries tied to spec IDs, GitHub issues, or concrete operator workflow gaps. Do not add speculative feature batches without a value path.
 - Keep one outcome per request. Do not split related implementation, verification, current-state synchronization, and git follow-through into separate prompts.
-- If an external Project Cockpit is approved, generate it from `HANDOVER.md`, this roadmap, and `docs/spec-index.json`; do not maintain a manual Wiki status copy.
+- If an external Project Cockpit is approved, generate it from `CONTINUATION.md`, this roadmap, and `docs/spec-index.json`; do not maintain a manual Wiki status copy.
 
 ## Long-Term Tracks
 
-- **WritingPage integration** passed the 0.2 implementation gate on 2026-11-26. The [handoff](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続) tracks the remaining app entry points and Reader verification.
+- **WritingPage integration** passed the 0.2 implementation gate on 2026-11-26. The [handoff](../OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続) tracks the remaining app entry points and Reader verification.
 - **Unity distribution** remains UPM-first. Local NuGet pack readiness is complete; public publishing remains outside assistant-owned implementation.
 - **Quality gates** should stay centered on spec integrity, model sync, compatibility, and regression evidence.
 - **Wave 3B premise scaling & communication mechanics** (TS engine + Studio UI + Unity C# SDK `PremiseStoryGenerator.cs`) is complete with cross-engine parity verified for 4+ people bounded search and `hearsay` / `lies` / `mishearing`; Wave 3C external integration and optional time-passage mechanics follow next.
@@ -136,7 +136,17 @@ Review sequence: three same-content direction mocks -> one-screen macro contract
 
 ## Operating Rules
 
-- AI agents restart through `AGENTS.md` -> `docs/REPO_LOCAL_RULES.md` -> `HANDOVER.md`; `HANDOVER.md` remains the current-state entrypoint.
+- AI agents restart through `AGENTS.md` -> `docs/REPO_LOCAL_RULES.md` -> `CONTINUATION.md`; `CONTINUATION.md` remains the current-state entrypoint.
 - This file should not duplicate current test counts, branch state, or session handoff details.
 - When a roadmap item becomes an implementation slice, link it to a spec, issue, or checklist and keep `docs/spec-index.json` synchronized if spec status changes.
 - Historical plans are not archived as files; use Git history for removed planning documents.
+
+## Residual work
+
+| 項目 | purpose / effect | requirements | state / owner | next move |
+|---|---|---|---|---|
+| 外部接続の実運用化（3C-2/3C-3） | 3C-1 完了済み。残る VastCore（本体非改変・隔離ブリッジ経由）・WritingPage 往復の実運用＋`Adventure.exe`・`harbor-bell-rumor` 見本表現の本人確認 | 各接続先の受け入れ・見本表現採否 | in progress（3C-1完了） / shared | 3C-2 VastCore または 3C-3 WritingPage を選定して着手 |
+| 前提生成・時間経過 / 複数物 | 1つの場の中での時間経過や複数物を扱う力学拡張 | 必要に応じた仕様策定 | proposed / shared | 必要に応じて別スライスで着手 |
+| 点検の打ち切り緩和 | 数値が複合する物語（`trading`・`writer_tutorial`）でも全体を点検できる | `setVariable` 等の複合状態対策 | partial（6/8解消） / assistant | 必要時に追加改善 |
+| ゲーム層の再開 | 演出・Public Studio（S1のowner-only Version 1のhosted runtime確認を含む）・Sites adapter | 接続はmodel JSONとsession APIだけ（[Invariants](../../docs/INVARIANTS.md)） | frozen / user判断。Unity互換修正は再開済み | 再構築の区切りでuserが再開を決める |
+| SP-DTYARN-001、G5〜G8、非blocking debt | 別のpurpose | 各専用packet | hold・proposed | [Roadmap](../../docs/plans/DEVELOPMENT_PLAN.md) |

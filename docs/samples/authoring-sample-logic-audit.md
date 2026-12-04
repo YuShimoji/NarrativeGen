@@ -14,7 +14,7 @@ The fixture logic remains adequate, but the first generated readback exposed mod
 - `apps/web-tester/scripts/build-authoring-sample-readback.mjs`
 - `apps/web-tester/tests/e2e/authoring-sample-csv-roundtrip.spec.js`
 - `README.md`
-- `HANDOVER.md`
+- `CONTINUATION.md`
 
 ## Route Summary
 

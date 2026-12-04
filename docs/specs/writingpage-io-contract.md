@@ -78,7 +78,7 @@ WritingPage 連携を実装する前に、最小契約と非互換時挙動を�
 | 2026-11-26 | Yes（形式を持つ`storage.js`・`TextboxDslParser.js`・`chapter-store.js`・`chapter-nav.js`の最終変更は2026-07-13以前、タグ`v0.3.15`） | userの依頼「この画面互換性は、WritingPageの実装とも互換性を持たせるよう包括的に整備してください」（2026-11-26） | Yes（`docs/samples/writingpage/` 正常2・異常3） | Yes（前回から変更なし） | **Go**（0.2を実装） |
 | 2026-12-01 | Yes（`story-wiki.js`・`chapter-store.js`・`NarrativeScreenBridge.js` の契約境界が安定） | 2026-11-30 第2回設計確認（A4 `after_vastcore_integration`）＋2026-12-01 残工程フォローアップ承認、VastCore EditMode 5/5・Studioブラウザ実画面確認を通過 | Yes（`wp-ng-0.3-wiki-chapters.json`・`wp-ng-error-duplicate-wiki.json` 追加） | Yes（変更なし） | **Go**（0.3を実装） |
 
-Studioの物語一覧とWritingPageのドキュメントの入出力メニューから取り込み・書き出し・既存モデルへの非破壊反映ができる。[接続の申し送り](../../HANDOVER.md#unitychatnovelgamewritingpageとの接続)に操作と確認方法を置く。
+Studioの物語一覧とWritingPageのドキュメントの入出力メニューから取り込み・書き出し・既存モデルへの非破壊反映ができる。[接続の申し送り](../OPERATOR_WORKFLOW.md#unitychatnovelgamewritingpageとの接続)に操作と確認方法を置く。
 
 ## wp-ng-0.3: Story Wiki＋章連携（implemented 0.3 / 2026-12-01）
 

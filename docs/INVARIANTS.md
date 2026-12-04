@@ -31,3 +31,10 @@
 ## 運用
 
 - userが一度説明した非交渉の条件は、同じ作業の中でここへ書く。理由は`docs/governance/decision-log.md`に短く残す
+
+## Product / authority boundary
+
+- JSONがfull-fidelity sourceで、TypeScript engineがruntime semanticsの正本。Studioは判断の記録を描くだけで意味論を複製しない。
+- 前提から組む生成器は実行時の意味論を変えない。違和感の判定はエンジンの`perceiveEntity`を読むだけで、出力は通常のモデル。
+- NarrativeGenは独立した物語生成システムとして維持し、2026-11-25の依頼でUnityChatNovelGameでの再生を、2026-11-30第1回・第2回選択（A3 `runtime_screenframe_in_vastcore`）でVastCore `Packages/com.yushimoji.narrativegen` 経由の `ScreenFrameBuilder` 直結・E2E接続を許可範囲として扱う。AIは見本・試験用の物語と骨子文を書いてよく、作品として採る文章と表現はuserが決める（[作業規則](REPO_LOCAL_RULES.md)）。
+- owner-only production deploymentは公開ではない。public release系はS3までlocked（ゲーム層の凍結中は触らない）。
