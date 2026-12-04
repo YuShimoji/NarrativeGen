@@ -38,4 +38,4 @@ UnityChatNovelGame・WritingPage・VastCore と同じ物語を往復できるこ
 
 - 実装commit: `947c401`。HEAD はこの文書を追加したcommit（branch `docs/continuation-state`）。
 - テスト: エンジン427件・Studio 14件・.NET 59件（警告0）が HANDOVER の記録。この文書の追加ではテストを再実行していない。
-- 上流: `docs/continuation-state` を origin へpush済み。`main` への統合は未（共有チェックアウトのブランチを切り替えていない）。
+- 上流: branch `docs/continuation-state` はローカルだけ。GitHub 上でこのリポジトリが公開（PUBLIC）設定のため、共通の Git 規則に従い未push。
